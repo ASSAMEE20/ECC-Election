@@ -1,0 +1,41 @@
+{
+  "name": "Admin — ระบบเลือกตั้งสวัสดิการ 2569",
+  "short_name": "Admin Election",
+  "description": "ระบบจัดการการเลือกตั้งคณะกรรมการสวัสดิการ",
+  "start_url": "./admin.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f1f5f9",
+  "theme_color": "#4f46e5",
+  "lang": "th",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["productivity", "utilities"],
+  "shortcuts": [
+    {
+      "name": "ภาพรวม",
+      "short_name": "Dashboard",
+      "url": "./admin.html#dashboard",
+      "icons": [{"src": "icon-192.png", "sizes": "192x192"}]
+    },
+    {
+      "name": "ผลคะแนน",
+      "short_name": "Results",
+      "url": "./admin.html#results",
+      "icons": [{"src": "icon-192.png", "sizes": "192x192"}]
+    }
+  ]
+}

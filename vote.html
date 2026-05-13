@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>เลือกตั้งคณะกรรมการสวัสดิการ 2569</title>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;600;700&family=Sarabun:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+:root{--dark-red:#8B0000;--navy:#000080;--orange:#FF8C00;--gold:#D4AF37}
+body{font-family:'Noto Sans Thai',sans-serif;background:#f8f9fa;color:#333;margin:0;padding-bottom:80px}
+.header-gradient{background:linear-gradient(135deg,var(--dark-red),var(--navy));color:white;padding:20px 10px;text-align:center;border-bottom:4px solid var(--gold);position:sticky;top:0;z-index:1000}
+.header-title{font-size:clamp(1.1rem,4vw,1.6rem);margin-bottom:12px;font-weight:700}
+.timer-container{display:inline-flex;gap:clamp(5px,2vw,15px);justify-content:center;align-items:center;background:rgba(0,0,0,.3);padding:clamp(5px,1.5vw,10px) clamp(10px,3vw,25px);border-radius:50px;border:1px solid rgba(212,175,55,.6)}
+.timer-unit{display:flex;flex-direction:column;align-items:center}
+.timer-val{font-size:clamp(1.2rem,5vw,2.2rem);font-weight:700;color:var(--gold);line-height:1}
+.timer-label{font-size:clamp(.6rem,1.5vw,.85rem);text-transform:uppercase;color:#eee;margin-top:2px}
+.timer-sep{font-size:clamp(1rem,4vw,1.8rem);font-weight:bold;color:var(--gold);padding-bottom:clamp(10px,2vw,15px)}
+#timerStatus{font-size:clamp(.7rem,2vw,1rem);margin-right:5px;color:#fff;font-weight:300}
+.card-voter{background:white;border-radius:16px;box-shadow:0 4px 20px rgba(0,0,0,.1);margin:10px;padding:28px 24px;border-left:5px solid var(--orange)}
+.candidate-card{border:2px solid #eee;border-radius:12px;overflow:hidden;transition:.25s;background:white;cursor:pointer;position:relative;height:100%}
+.candidate-card:hover{box-shadow:0 4px 16px rgba(0,0,0,.12);transform:translateY(-2px)}
+.candidate-card.selected{border-color:var(--orange);background:#fff5e6;transform:translateY(-5px);box-shadow:0 5px 15px rgba(255,140,0,.3)}
+.candidate-img{width:100%;aspect-ratio:1/1;object-fit:cover}
+.btn-custom{background:var(--navy);color:white;border-radius:30px;padding:12px 35px;font-weight:600;border:none;transition:.2s}
+.btn-custom:hover{background:var(--dark-red);color:white}
+.btn-custom:disabled{opacity:.6;cursor:not-allowed}
+#voterInfoFloating{background:white;padding:10px 0;border-bottom:2px solid var(--gold);position:sticky;top:115px;z-index:999}
+.no-vote-card{border:2px dashed #ccc;padding:22px;text-align:center;border-radius:12px;margin-top:20px;cursor:pointer;transition:.3s;font-weight:600}
+.no-vote-card:hover{border-color:#aaa;background:#f9f9f9}
+.no-vote-card.selected{background:#6c757d;color:white;border-color:#333}
+.hidden{display:none}
+.swal2-popup{font-family:'Noto Sans Thai',sans-serif!important}
+
+/* loading overlay */
+#submitOverlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.6);
+  display:none;align-items:center;justify-content:center;z-index:9999;
+  flex-direction:column;gap:16px;
+}
+#submitOverlay.show{display:flex}
+.submit-spinner{width:50px;height:50px;border:4px solid rgba(255,255,255,.2);border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.submit-msg{color:#fff;font-size:1rem;font-weight:600;font-family:'Noto Sans Thai',sans-serif}
+
+/* selection counter badge */
+.selection-counter{
+  position:fixed;bottom:20px;left:50%;transform:translateX(-50%);
+  background:var(--navy);color:#fff;padding:10px 24px;border-radius:30px;
+  font-size:.9rem;font-weight:600;z-index:500;
+  box-shadow:0 4px 20px rgba(0,0,128,.4);
+  transition:all .25s;pointer-events:none;
+}
+.selection-counter.hidden{opacity:0;transform:translateX(-50%) translateY(20px);}
+</style>
+</head>
+<body>
+
+<!-- Submit loading overlay -->
+<div id="submitOverlay">
+  <div class="submit-spinner"></div>
+  <div class="submit-msg" id="submitMsg">กำลังบันทึกคะแนน...</div>
+</div>
+
+<div class="header-gradient shadow">
+  <div class="header-title animate__animated animate__fadeInDown" id="electionName">เลือกตั้งคณะกรรมการสวัสดิการ 2569</div>
+  <div class="animate__animated animate__fadeIn mt-2">
+    <div class="timer-container">
+      <div id="timerStatus"></div>
+      <div class="timer-unit"><span class="timer-val" id="t-hr">00</span><span class="timer-label">ชม.</span></div>
+      <div class="timer-sep">:</div>
+      <div class="timer-unit"><span class="timer-val" id="t-min">00</span><span class="timer-label">นาที</span></div>
+      <div class="timer-sep">:</div>
+      <div class="timer-unit"><span class="timer-val" id="t-sec">00</span><span class="timer-label">วินาที</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="container mt-4">
+  <div id="closedMsg" class="hidden text-center py-5">
+    <div style="font-size:3.5rem">🔒</div>
+    <h3 class="mt-3 fw-bold">ขณะนี้ยังไม่เปิดรับการลงคะแนน</h3>
+    <p class="text-muted">กรุณาติดต่อผู้ดูแลระบบ</p>
+  </div>
+
+  <div id="loginSection" class="animate__animated animate__fadeIn hidden">
+    <div class="row justify-content-center">
+      <div class="col-12 col-sm-8 col-md-6 col-lg-5">
+        <div class="card-voter">
+          <h4 class="text-center mb-4 fw-bold">ตรวจสอบสิทธิ์พนักงาน</h4>
+          <div class="mb-3">
+            <input type="text" id="empIdInput" class="form-control form-control-lg text-center shadow-sm"
+              placeholder="กรอกรหัสพนักงาน (ไม่เกิน 7 หลัก)" maxlength="7" autocomplete="off" autocorrect="off"
+              autocapitalize="off" spellcheck="false" inputmode="text"
+              style="text-transform:uppercase">
+          </div>
+          <button class="btn btn-custom w-100 mb-3 shadow-sm" id="checkBtn" onclick="checkEmployee()">ตรวจสอบข้อมูล</button>
+          <div id="empDetails" class="mt-2 hidden animate__animated animate__fadeIn">
+            <div class="alert alert-light border shadow-sm" style="font-family:'Sarabun',sans-serif">
+              <p class="mb-1"><strong>ชื่อ-นามสกุล:</strong> <span id="dispName"></span></p>
+              <p class="mb-0"><strong>แผนก:</strong> <span id="dispDept"></span></p>
+            </div>
+            <div class="form-check mb-4 mt-3 ps-4">
+              <input class="form-check-input" type="checkbox" id="confirmData" style="transform:scale(1.3);cursor:pointer">
+              <label class="form-check-label ms-2" for="confirmData" style="cursor:pointer;font-size:1rem">ขอยืนยันว่าข้อมูลถูกต้อง</label>
+            </div>
+            <button class="btn btn-success w-100 btn-lg shadow" onclick="goToVote()" style="border-radius:30px;font-weight:600">เข้าสู่คูหาลงคะแนน</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="votingSection" class="hidden">
+    <div id="voterInfoFloating" class="shadow-sm">
+      <div class="container d-flex justify-content-between align-items-center">
+        <div>
+          <div class="fw-bold" id="voterName" style="color:var(--navy);font-size:1.05rem"></div>
+          <small class="text-muted" id="voterIdDept"></small>
+        </div>
+        <div id="selCountBadge" style="font-size:.8rem;color:var(--orange);font-weight:700"></div>
+      </div>
+    </div>
+    <div class="row g-3 mt-3" id="candidateList"></div>
+    <div class="no-vote-card shadow-sm mt-4" id="noVoteBtn" onclick="toggleNoVote()">
+      <h5 class="mb-0">ไม่ประสงค์ลงคะแนน (No Vote)</h5>
+    </div>
+    <div class="text-center mt-5 mb-5">
+      <button class="btn btn-lg btn-custom px-5 py-3 shadow-lg" id="submitBtn" onclick="confirmSubmit()">ยืนยันการส่งคะแนน</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script>
+// ════════════════════════════════════════════════
+//  CONFIG
+// ════════════════════════════════════════════════
+const SB  = 'https://bpnzstkbeltpxpyolczo.supabase.co';
+const KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJwbnpzdGtiZWx0cHhweW9sY3pvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg2NDI1MTgsImV4cCI6MjA5NDIxODUxOH0.gaGgXws0ZGy5DWJ99jCu3drZH3_Owee0pBphmlFTonE';
+const H   = {'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'application/json'};
+
+// ── XSS protection ───────────────────────────────
+function escHtml(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+
+// ── Rate limiting (client-side) ──────────────────
+// ป้องกัน brute-force รหัสพนักงาน: 5 ครั้ง/60 วินาที/session
+const _rl = { count:0, resetAt:0 };
+const RL_MAX=5, RL_WINDOW=60000;
+function checkRateLimit(){
+  const now=Date.now();
+  if(now>_rl.resetAt){_rl.count=0;_rl.resetAt=now+RL_WINDOW;}
+  _rl.count++;
+  if(_rl.count>RL_MAX){
+    const wait=Math.ceil((_rl.resetAt-now)/1000);
+    Swal.fire('⚠ พยายามมากเกินไป',`กรุณารอ ${wait} วินาทีแล้วลองใหม่`,'warning');
+    return false;
+  }
+  return true;
+}
+
+// ── Retry wrapper ────────────────────────────────
+// สำหรับ high-load: retry อัตโนมัติเมื่อ network ขัดข้อง
+async function fetchWithRetry(url, opts={}, maxRetries=3, delayMs=800){
+  let lastErr;
+  for(let i=0;i<maxRetries;i++){
+    try{
+      const ctrl=new AbortController();
+      const tid=setTimeout(()=>ctrl.abort(),15000);
+      const res=await fetch(url,{...opts,signal:ctrl.signal});
+      clearTimeout(tid);
+      return res;
+    }catch(e){
+      lastErr=e;
+      if(e.name==='AbortError'||i===maxRetries-1) throw lastErr;
+      // exponential backoff: 800ms, 1600ms, 3200ms
+      await new Promise(r=>setTimeout(r,delayMs*(i+1)));
+    }
+  }
+  throw lastErr;
+}
+
+// ── Audit metadata ───────────────────────────────
+function getAuditMeta(){
+  return{
+    user_agent: navigator.userAgent.substring(0,200),
+    screen_res: `${screen.width}x${screen.height}`,
+    lang: navigator.language,
+    tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    voted_at_client: new Date().toISOString()
+  };
+}
+
+async function sbGet(p){
+  const res=await fetchWithRetry(SB+p,{headers:H});
+  if(!res.ok){const e=await res.json().catch(()=>({}));throw new Error(e.message||`HTTP ${res.status}`);}
+  return res.json();
+}
+async function sbRpc(fn,b){
+  const res=await fetchWithRetry(SB+'/rest/v1/rpc/'+fn,{method:'POST',headers:H,body:JSON.stringify(b)});
+  if(!res.ok){const e=await res.json().catch(()=>({}));throw new Error(e.message||`HTTP ${res.status}`);}
+  return res.json();
+}
+
+// ════════════════════════════════════════════════
+//  STATE
+// ════════════════════════════════════════════════
+let settings={}, selectedCandidates=[], isNoVote=false, currentUser={};
+let _submitting=false; // ป้องกัน double submit
+
+// ════════════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════════════
+window.onload=async()=>{
+  try{
+    const[sd,cd]=await Promise.all([
+      sbGet('/rest/v1/election_settings?id=eq.1&select=election_name,election_start,election_end,is_open,max_votes'),
+      sbGet('/rest/v1/candidates?select=number_order,first_name_th,last_name_th,department,photo_url,photo&order=number_order.asc')
+    ]);
+    settings=sd[0]||{};
+    if(settings.election_name) document.getElementById('electionName').textContent=settings.election_name;
+    renderCandidates((cd||[]).map(r=>({
+      number: r.number_order,
+      name:   r.first_name_th+' '+r.last_name_th,
+      dept:   r.department||'',
+      img:    r.photo||r.photo_url||'https://placehold.co/300x300/eef2ff/4f46e5?text=No+Image'
+    })));
+  }catch(e){
+    document.getElementById('closedMsg').innerHTML='<div style="font-size:3rem">⚠️</div><h3 class="mt-3 fw-bold">ไม่สามารถเชื่อมต่อระบบได้</h3><p class="text-muted">กรุณาตรวจสอบอินเทอร์เน็ตแล้วโหลดหน้าใหม่</p>';
+    document.getElementById('closedMsg').classList.remove('hidden');
+    return;
+  }
+  startTimer();
+};
+
+// ════════════════════════════════════════════════
+//  TIMER
+// ════════════════════════════════════════════════
+function startTimer(){
+  const iv=setInterval(tick,1000); tick();
+  function tick(){
+    const now=Date.now();
+    const start=settings.election_start?new Date(settings.election_start).getTime():0;
+    const end  =settings.election_end  ?new Date(settings.election_end).getTime():0;
+    const login=document.getElementById('loginSection');
+    const voting=document.getElementById('votingSection');
+    const closed=document.getElementById('closedMsg');
+
+    if(!settings.is_open){
+      login.classList.add('hidden');voting.classList.add('hidden');
+      closed.classList.remove('hidden');
+      document.getElementById('timerStatus').textContent='ยังไม่เปิด';
+      setTimer(0);clearInterval(iv);return;
+    }
+    if(end&&now>end){
+      document.getElementById('timerStatus').textContent='ปิดโหวตแล้ว';
+      setTimer(0);login.classList.add('hidden');voting.classList.add('hidden');
+      closed.classList.remove('hidden');clearInterval(iv);return;
+    }
+    if(start&&now<start){
+      document.getElementById('timerStatus').textContent='เริ่มใน:';
+      setTimer(start-now);login.classList.add('hidden');closed.classList.add('hidden');return;
+    }
+    closed.classList.add('hidden');
+    document.getElementById('timerStatus').textContent='เหลือเวลา:';
+    setTimer(end?end-now:0);
+    if(voting.classList.contains('hidden')&&!currentUser.id) login.classList.remove('hidden');
+  }
+}
+function setTimer(ms){
+  document.getElementById('t-hr').textContent =String(Math.floor(ms/3600000)).padStart(2,'0');
+  document.getElementById('t-min').textContent=String(Math.floor(ms%3600000/60000)).padStart(2,'0');
+  document.getElementById('t-sec').textContent=String(Math.floor(ms%60000/1000)).padStart(2,'0');
+}
+
+// ════════════════════════════════════════════════
+//  CHECK EMPLOYEE
+// ════════════════════════════════════════════════
+async function checkEmployee(){
+  if(!checkRateLimit()) return;
+  const id=document.getElementById('empIdInput').value.trim().toUpperCase();
+  if(!id) return Swal.fire('กรุณากรอกรหัสพนักงาน','','warning');
+
+  const btn=document.getElementById('checkBtn');
+  btn.disabled=true;btn.textContent='กำลังตรวจสอบ...';
+
+  try{
+    Swal.fire({title:'กำลังตรวจสอบ...',allowOutsideClick:false,didOpen:()=>Swal.showLoading()});
+    const data=await sbGet('/rest/v1/voters?emp_id=eq.'+encodeURIComponent(id)+'&select=emp_id,first_name_th,last_name_th,department,has_voted&limit=1');
+    Swal.close();
+    if(!Array.isArray(data)||!data.length) return Swal.fire('ไม่พบรหัสพนักงาน','โปรดตรวจสอบรหัสอีกครั้ง','error');
+    const v=data[0];
+    if(v.has_voted) return Swal.fire('คุณลงคะแนนไปแล้ว','ไม่สามารถลงคะแนนซ้ำได้','error');
+    currentUser={id,name:v.first_name_th+' '+v.last_name_th,dept:v.department||''};
+    document.getElementById('dispName').textContent=currentUser.name;
+    document.getElementById('dispDept').textContent=currentUser.dept;
+    document.getElementById('empDetails').classList.remove('hidden');
+  }catch(e){
+    Swal.close();
+    Swal.fire('เชื่อมต่อไม่ได้','กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่\n\n'+e.message,'error');
+  }finally{
+    btn.disabled=false;btn.textContent='ตรวจสอบข้อมูล';
+  }
+}
+
+// ─── Enter key support ────────────────────────────
+document.addEventListener('DOMContentLoaded',()=>{
+  const inp=document.getElementById('empIdInput');
+  if(inp) inp.addEventListener('keydown',e=>{if(e.key==='Enter')checkEmployee();});
+});
+
+// ════════════════════════════════════════════════
+//  VOTING FLOW
+// ════════════════════════════════════════════════
+function goToVote(){
+  if(!document.getElementById('confirmData').checked)
+    return Swal.fire('โปรดยืนยันข้อมูล','กรุณาติ๊กยืนยันความถูกต้องของข้อมูล','info');
+  document.getElementById('loginSection').classList.add('hidden');
+  document.getElementById('votingSection').classList.remove('hidden');
+  document.getElementById('voterName').textContent=currentUser.name;
+  document.getElementById('voterIdDept').textContent='รหัส: '+currentUser.id+' | แผนก: '+currentUser.dept;
+  updateSelCounter();
+  window.scrollTo(0,0);
+}
+
+function renderCandidates(list){
+  document.getElementById('candidateList').innerHTML=list.map(c=>
+    `<div class="col-6 col-md-3">
+      <div class="candidate-card p-2 animate__animated animate__fadeInUp" data-num="${c.number}" onclick="selectCandidate(${c.number},this)">
+        <img src="${escHtml(c.img)}" class="candidate-img mb-2"
+          onerror="this.src='https://placehold.co/150x150/eef2ff/4f46e5?text=No+Image'"
+          loading="lazy" alt="ผู้สมัครเบอร์ ${c.number}">
+        <div class="text-center p-1">
+          <span class="badge bg-danger mb-1" style="font-size:.8rem">เบอร์ ${c.number}</span>
+          <div class="fw-bold" style="font-size:.95rem;line-height:1.2">${escHtml(c.name)}</div>
+          <small class="text-muted" style="font-size:.75rem">${escHtml(c.dept)}</small>
+        </div>
+      </div>
+    </div>`
+  ).join('');
+}
+
+function selectCandidate(num,el){
+  const maxV=settings.max_votes||1;
+  isNoVote=false;
+  document.getElementById('noVoteBtn').classList.remove('selected');
+  const idx=selectedCandidates.indexOf(num);
+  if(idx!==-1){
+    selectedCandidates.splice(idx,1);
+    el.classList.remove('selected');
+  }else{
+    if(selectedCandidates.length>=maxV){
+      Swal.fire('เลือกครบแล้ว',`สามารถเลือกได้สูงสุด ${maxV} คน`,'info');
+      return;
+    }
+    selectedCandidates.push(num);
+    el.classList.add('selected');
+  }
+  updateSelCounter();
+}
+
+function toggleNoVote(){
+  isNoVote=!isNoVote;
+  selectedCandidates=[];
+  document.querySelectorAll('.candidate-card').forEach(c=>c.classList.remove('selected'));
+  document.getElementById('noVoteBtn').classList.toggle('selected',isNoVote);
+  updateSelCounter();
+}
+
+function updateSelCounter(){
+  const maxV=settings.max_votes||1;
+  const badge=document.getElementById('selCountBadge');
+  if(isNoVote){
+    badge.textContent='ไม่ประสงค์ลงคะแนน';
+  }else if(selectedCandidates.length){
+    badge.textContent=`เลือกแล้ว ${selectedCandidates.length}/${maxV} คน`;
+  }else{
+    badge.textContent=`กรุณาเลือก 1-${maxV} คน`;
+  }
+}
+
+// ════════════════════════════════════════════════
+//  SUBMIT — concurrency-safe
+// ════════════════════════════════════════════════
+function confirmSubmit(){
+  if(!selectedCandidates.length&&!isNoVote)
+    return Swal.fire('โปรดเลือกผู้สมัคร','กรุณาเลือกอย่างน้อย 1 ท่าน หรือกด "ไม่ประสงค์ลงคะแนน"','warning');
+
+  const detail=isNoVote?'— ไม่ประสงค์ลงคะแนน':'เบอร์ '+selectedCandidates.sort((a,b)=>a-b).join(', ');
+  Swal.fire({
+    title:'ยืนยันการลงคะแนน?',
+    html:`<div style="font-size:1.05rem;margin-top:8px;font-weight:600">${detail}</div><div style="font-size:.85rem;color:#888;margin-top:6px">เมื่อส่งแล้วจะไม่สามารถแก้ไขได้</div>`,
+    icon:'question',
+    showCancelButton:true,
+    confirmButtonColor:'#000080',
+    cancelButtonColor:'#8B0000',
+    confirmButtonText:'✅ ยืนยัน',
+    cancelButtonText:'ยกเลิก'
+  }).then(r=>{if(r.isConfirmed)sendVote();});
+}
+
+async function sendVote(){
+  // ── guard: ป้องกัน double submit ──
+  if(_submitting) return;
+  _submitting=true;
+
+  // disable submit button
+  const btn=document.getElementById('submitBtn');
+  if(btn){btn.disabled=true;}
+
+  // show overlay
+  const overlay=document.getElementById('submitOverlay');
+  overlay.classList.add('show');
+  document.getElementById('submitMsg').textContent='กำลังบันทึกคะแนน...';
+
+  try{
+    const res=await sbRpc('submit_vote',{
+      p_emp_id: currentUser.id,
+      p_candidate_numbers: isNoVote?[]:selectedCandidates.map(String),
+      p_audit_meta: getAuditMeta()
+    });
+
+    overlay.classList.remove('show');
+
+    if(res?.status==='success'){
+      await Swal.fire({
+        title:'ลงคะแนนสำเร็จ! ✅',
+        html:'<div style="font-size:1rem">ขอบคุณที่ใช้สิทธิ์เลือกตั้ง<br><span style="font-size:.85rem;color:#888">กรุณารอผลการเลือกตั้งอย่างเป็นทางการ</span></div>',
+        icon:'success',
+        timer:5000,
+        timerProgressBar:true,
+        showConfirmButton:false,
+        allowOutsideClick:false
+      });
+      resetToHome();
+    }else if(res?.status==='voted'){
+      Swal.fire('คุณใช้สิทธิ์ไปแล้ว','ไม่สามารถลงคะแนนซ้ำได้','error');
+      resetToHome();
+    }else if(res?.status==='not_found'){
+      Swal.fire('ไม่พบรหัสพนักงาน','กรุณาติดต่อเจ้าหน้าที่','error');
+    }else{
+      const msg=res?.message||JSON.stringify(res);
+      Swal.fire('เกิดข้อผิดพลาด',msg,'error');
+    }
+  }catch(e){
+    overlay.classList.remove('show');
+    Swal.fire({
+      title:'เครือข่ายขัดข้อง',
+      html:'ไม่สามารถส่งคะแนนได้<br><span style="font-size:.85rem;color:#888">กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่</span>',
+      icon:'error',
+      confirmButtonText:'ลองใหม่',
+      showCancelButton:true,
+      cancelButtonText:'ยกเลิก'
+    }).then(r=>{if(r.isConfirmed)sendVote();});
+  }finally{
+    _submitting=false;
+    if(btn){btn.disabled=false;}
+  }
+}
+
+function resetToHome(){
+  selectedCandidates=[];isNoVote=false;currentUser={};_submitting=false;
+  document.getElementById('empIdInput').value='';
+  document.getElementById('confirmData').checked=false;
+  document.getElementById('empDetails').classList.add('hidden');
+  document.querySelectorAll('.candidate-card').forEach(c=>c.classList.remove('selected'));
+  document.getElementById('noVoteBtn').classList.remove('selected');
+  document.getElementById('votingSection').classList.add('hidden');
+  document.getElementById('loginSection').classList.remove('hidden');
+  window.scrollTo(0,0);
+}
+</script>
+</body>
+</html>

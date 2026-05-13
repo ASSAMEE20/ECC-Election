@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>เข้าสู่หน่วยเลือกตั้ง</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+:root{--primary:#1a237e;--secondary:#c5a059;--green:#16a34a;--red:#dc2626;--blue:#2563eb;--bg:#f0f4ff;}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;min-height:100%;background:var(--bg);font-family:'Sarabun',sans-serif;overflow-x:hidden}
+
+#loadScreen{position:fixed;inset:0;z-index:100;background:linear-gradient(135deg,#0f172a 0%,#1e3a5f 60%,#1a237e 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;transition:opacity .6s ease;}
+#loadScreen.hide{opacity:0;pointer-events:none}
+.load-logo{font-size:3rem;filter:drop-shadow(0 0 20px rgba(255,255,255,.3));animation:logoPulse 2s ease infinite}
+@keyframes logoPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+.load-title{font-size:1.1rem;font-weight:700;color:#fff;text-align:center;line-height:1.4}
+.load-org{font-size:.75rem;color:rgba(255,255,255,.55);text-align:center;margin-top:-8px;max-width:280px}
+.load-spinner{width:40px;height:40px;border:3px solid rgba(255,255,255,.15);border-top-color:#60a5fa;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.load-status{font-size:.8rem;color:rgba(255,255,255,.6);text-align:center;min-height:1.2rem;font-family:'Share Tech Mono',monospace}
+
+#geoScreen{position:fixed;inset:0;z-index:90;background:linear-gradient(135deg,#0f172a,#1e3a5f);display:none;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:24px;}
+.geo-card{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:20px;padding:28px 24px;text-align:center;width:100%;max-width:340px;}
+.geo-icon-wrap{position:relative;width:80px;height:80px;margin:0 auto 16px}
+.geo-ring{position:absolute;inset:0;border-radius:50%;border:2.5px solid rgba(96,165,250,.3);animation:geoRing 2s ease-in-out infinite;}
+.geo-ring:nth-child(2){animation-delay:.4s;border-color:rgba(96,165,250,.15)}
+.geo-ring:nth-child(3){animation-delay:.8s;border-color:rgba(96,165,250,.08)}
+@keyframes geoRing{0%{transform:scale(.8);opacity:.8}50%{transform:scale(1.15);opacity:.3}100%{transform:scale(.8);opacity:.8}}
+.geo-pin{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:2rem;z-index:1}
+.geo-title{font-size:1rem;font-weight:700;color:#fff;margin-bottom:8px}
+.geo-desc{font-size:.8rem;color:rgba(255,255,255,.55);line-height:1.6;margin-bottom:16px}
+.geo-progress-bar{height:4px;background:rgba(255,255,255,.1);border-radius:99px;overflow:hidden;margin-bottom:8px}
+.geo-progress-fill{height:100%;background:linear-gradient(90deg,#3b82f6,#60a5fa,#3b82f6);background-size:200% 100%;border-radius:99px;animation:shimmer 1.4s linear infinite;width:0%;transition:width .2s;}
+@keyframes shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
+.geo-stat{font-size:.7rem;color:rgba(255,255,255,.4);font-family:'Share Tech Mono',monospace;min-height:1.1rem;text-align:center}
+/* attempt counter */
+.geo-attempt{font-size:.68rem;color:rgba(255,255,255,.35);text-align:center;margin-top:4px;font-family:'Share Tech Mono',monospace}
+
+#resultScreen{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;padding:20px;background:var(--bg);}
+#resultScreen.show{display:flex}
+
+.booth-card{background:#fff;border-radius:20px;padding:36px 28px;text-align:center;max-width:380px;width:100%;box-shadow:0 20px 60px rgba(37,99,235,.15);border-top:6px solid var(--primary);}
+.org-name{color:#64748b;font-size:.72rem;font-weight:600;letter-spacing:.5px;text-transform:uppercase;margin-bottom:6px}
+.booth-title{font-size:1.2rem;font-weight:700;color:var(--primary);margin-bottom:24px}
+.booth-circle{width:110px;height:110px;border:3.5px solid var(--secondary);border-radius:50%;margin:0 auto 18px;display:flex;flex-direction:column;justify-content:center;background:#fffcf5;box-shadow:inset 0 0 20px rgba(197,160,89,.15);position:relative;}
+.booth-spin{position:absolute;inset:-8px;border-radius:50%;border:4px solid transparent;border-top-color:var(--primary);animation:spin .9s linear infinite;}
+.booth-spin.stop{display:none}
+.booth-label{font-size:.65rem;color:#9ca3af}
+.booth-num{font-size:2.6rem;font-weight:700;color:var(--secondary);line-height:1}
+.booth-stat{color:#64748b;font-size:.88rem;margin-bottom:22px;min-height:1.3rem}
+.booth-prog{height:5px;background:#f0f0f0;border-radius:99px;overflow:hidden;margin-bottom:28px}
+.booth-prog-fill{height:100%;background:var(--primary);width:0%;transition:width .12s linear;border-radius:99px}
+.booth-foot{font-size:.72rem;color:#9ca3af;border-top:1px solid #f0f0f0;padding-top:14px;text-align:left}
+.booth-foot .bfh{color:var(--secondary);font-weight:700;margin-bottom:3px}
+
+.closed-card{background:#fff;border-radius:16px;padding:36px 28px;text-align:center;max-width:380px;width:100%;box-shadow:0 10px 30px rgba(0,0,0,.08);}
+.closed-card.before{border-bottom:5px solid var(--primary)}
+.closed-card.after{border-bottom:5px solid var(--red)}
+.ci{font-size:3.5rem;margin-bottom:16px}
+.ct{font-weight:700;margin-bottom:12px;font-size:1.1rem}
+.ct.blue{color:var(--primary)}.ct.red{color:var(--red)}
+.cd{color:#666;font-size:.88rem;line-height:1.6;margin-bottom:24px}
+.sched{background:#f9f9f9;border:1px solid #eee;border-radius:10px}
+.sched-item{padding:13px;text-align:center}
+.sched-label{font-size:.72rem;color:#888;margin-bottom:4px;text-transform:uppercase}
+.sched-val{font-size:.9rem;font-weight:700;color:#1e293b}
+.sched-div{height:1px;background:#eee;width:80%;margin:0 auto}
+.of{margin-top:22px;font-size:.7rem;color:#ccc;letter-spacing:1px}
+
+.zone-card{background:#fff;border-radius:20px;padding:32px 24px;text-align:center;max-width:400px;width:100%;box-shadow:0 20px 60px rgba(220,38,38,.15);border-top:6px solid var(--red);}
+.zone-x-wrap{position:relative;width:90px;height:90px;margin:0 auto 16px}
+.zone-x-circle{width:90px;height:90px;border-radius:50%;background:linear-gradient(135deg,#fee2e2,#fecaca);border:3px solid #fca5a5;display:flex;align-items:center;justify-content:center;font-size:2.8rem;animation:xShake .5s ease 0s 1;}
+@keyframes xShake{0%,100%{transform:translateX(0)}15%{transform:translateX(-8px) rotate(-3deg)}30%{transform:translateX(8px) rotate(3deg)}45%{transform:translateX(-6px) rotate(-2deg)}60%{transform:translateX(6px) rotate(2deg)}75%{transform:translateX(-3px)}90%{transform:translateX(3px)}}
+.zone-ring{position:absolute;inset:-6px;border-radius:50%;border:2px solid rgba(220,38,38,.3);animation:zoneRing 1.8s ease-out infinite;}
+.zone-ring:nth-child(2){inset:-14px;animation-delay:.4s;border-color:rgba(220,38,38,.15)}
+@keyframes zoneRing{0%{transform:scale(.95);opacity:1}100%{transform:scale(1.2);opacity:0}}
+.zone-title{font-size:1.15rem;font-weight:700;color:var(--red);margin-bottom:8px}
+.zone-sub{color:#555;font-size:.88rem;line-height:1.65;margin-bottom:14px}
+.zone-dist-box{background:#fff5f5;border:1px solid #fecaca;color:#991b1b;padding:10px 18px;border-radius:10px;font-size:.82rem;font-weight:600;margin-bottom:20px;line-height:1.5;}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--primary);color:#fff;padding:12px 28px;border-radius:30px;font-size:.9rem;font-weight:700;border:none;cursor:pointer;font-family:'Sarabun',sans-serif;transition:opacity .2s,transform .1s;box-shadow:0 4px 14px rgba(26,35,126,.3);}
+.btn:active{opacity:.85;transform:scale(.97)}
+.btn-retry{background:var(--red);box-shadow:0 4px 14px rgba(220,38,38,.3)}
+.btn-note{font-size:.7rem;color:#9ca3af;margin-top:14px}
+
+.err-card{background:#fff;border-radius:16px;padding:36px 28px;text-align:center;max-width:380px;width:100%;box-shadow:0 10px 30px rgba(0,0,0,.08);border-top:6px solid #f59e0b;}
+.err-icon{font-size:3rem;margin-bottom:12px}
+.err-title{font-size:1.05rem;font-weight:700;color:#d97706;margin-bottom:8px}
+.err-msg{color:#666;font-size:.85rem;line-height:1.6;white-space:pre-line;margin-bottom:20px}
+</style>
+</head>
+<body>
+
+<div id="loadScreen">
+  <div class="load-logo">🗳️</div>
+  <div>
+    <div class="load-title">ระบบลงคะแนนเสียงเลือกตั้ง</div>
+    <div class="load-org" id="loadOrg">กำลังเชื่อมต่อ...</div>
+  </div>
+  <div class="load-spinner"></div>
+  <div class="load-status" id="loadStatus">กำลังโหลดข้อมูล...</div>
+</div>
+
+<div id="geoScreen">
+  <div class="geo-card">
+    <div class="geo-icon-wrap">
+      <div class="geo-ring"></div><div class="geo-ring"></div><div class="geo-ring"></div>
+      <div class="geo-pin">📡</div>
+    </div>
+    <div class="geo-title">กำลังตรวจสอบตำแหน่ง</div>
+    <div class="geo-desc" id="geoDesc">ระบบกำลังระบุพิกัดของท่าน<br>กรุณาอยู่นิ่งสักครู่</div>
+    <div class="geo-progress-bar"><div class="geo-progress-fill" id="geoFill"></div></div>
+    <div class="geo-stat" id="geoStat">รอสัญญาณ GPS...</div>
+    <div class="geo-attempt" id="geoAttempt"></div>
+  </div>
+</div>
+
+<div id="resultScreen">
+  <div id="resultInner"></div>
+</div>
+
+<script>
+// ════════════════════════════════════════
+//  CONFIG
+// ════════════════════════════════════════
+const SB      = 'https://bpnzstkbeltpxpyolczo.supabase.co';
+const SB_KEY  = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJwbnpzdGtiZWx0cHhweW9sY3pvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg2NDI1MTgsImV4cCI6MjA5NDIxODUxOH0.gaGgXws0ZGy5DWJ99jCu3drZH3_Owee0pBphmlFTonE';
+const H       = {'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY};
+const BOOTHS  = 10;
+const VOTE_URL= 'vote.html';
+const ORG_NAME= 'Safeskin Medical & Scientific (Thailand) Ltd.';
+const GEO_TIMEOUT_MS = 30000; // 30s total GPS timeout
+const TARGET_ACC_M   = 300;   // ยอมรับ accuracy ≤ 300m
+
+// ════════════════════════════════════════
+//  HELPERS
+// ════════════════════════════════════════
+const TZ='Asia/Bangkok';
+function fmtThai(iso){
+  if(!iso)return'—';
+  const mo=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+  const d=new Date(iso);
+  const pts=new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(d);
+  const p={};pts.forEach(({type,value})=>{if(type!=='literal')p[type]=value;});
+  return`${parseInt(p.day)} ${mo[parseInt(p.month)-1]} ${parseInt(p.year)+543} | ${p.hour}:${p.minute} น.`;
+}
+function distM(la1,lo1,la2,lo2){
+  const R=6371000,r=Math.PI/180,dLa=(la2-la1)*r,dLo=(lo2-lo1)*r;
+  const a=Math.sin(dLa/2)**2+Math.cos(la1*r)*Math.cos(la2*r)*Math.sin(dLo/2)**2;
+  return R*2*Math.asin(Math.sqrt(a));
+}
+function inZone(la,lo,zones){return zones.some(z=>distM(la,lo,parseFloat(z.lat),parseFloat(z.lng))<=z.radius_m);}
+function nearestZone(la,lo,zones){
+  let best=null,bestD=Infinity;
+  zones.forEach(z=>{const d=distM(la,lo,parseFloat(z.lat),parseFloat(z.lng));if(d<bestD){bestD=d;best=z;}});
+  return{zone:best,dist:Math.round(bestD)};
+}
+
+// AbortSignal.timeout polyfill
+if(!AbortSignal.timeout){
+  AbortSignal.timeout=function(ms){const c=new AbortController();setTimeout(()=>c.abort(),ms);return c.signal;};
+}
+
+// ════════════════════════════════════════
+//  SCREEN MANAGERS
+// ════════════════════════════════════════
+function showGeoScreen(){
+  document.getElementById('geoScreen').style.display='flex';
+  const ls=document.getElementById('loadScreen');
+  if(ls){ls.classList.add('hide');setTimeout(()=>{if(ls.parentNode)ls.remove();},700);}
+}
+function showResult(html){
+  const rs=document.getElementById('resultScreen');
+  document.getElementById('resultInner').innerHTML=html;
+  rs.classList.add('show');
+  const gs=document.getElementById('geoScreen');
+  if(gs){gs.style.opacity='0';setTimeout(()=>{if(gs.parentNode)gs.style.display='none';},500);}
+  const ls=document.getElementById('loadScreen');
+  if(ls){ls.classList.add('hide');setTimeout(()=>{if(ls.parentNode)ls.remove();},700);}
+}
+
+// ════════════════════════════════════════
+//  RENDER FUNCTIONS
+// ════════════════════════════════════════
+function renderBooth(s1,s2,name){
+  const boothNum=Math.floor(Math.random()*BOOTHS)+1;
+  showResult(`
+    <div class="booth-card">
+      <div class="org-name">${ORG_NAME}</div>
+      <div class="booth-title">${name||'ระบบลงคะแนนอิเล็กทรอนิกส์'}</div>
+      <div class="booth-circle">
+        <div class="booth-spin" id="bSpin"></div>
+        <div class="booth-label">หน่วยที่</div>
+        <div class="booth-num">${boothNum}</div>
+      </div>
+      <div class="booth-stat" id="bStat">กำลังเชื่อมต่อหน่วยเลือกตั้ง...</div>
+      <div class="booth-prog"><div class="booth-prog-fill" id="bFill"></div></div>
+      <div class="booth-foot">
+        <div class="bfh">กำหนดเวลา:</div>
+        <div>เปิด: ${s1}</div>
+        <div>ปิด: ${s2}</div>
+      </div>
+    </div>`);
+  let p=0;
+  const iv=setInterval(()=>{
+    p=Math.min(p+1.6,100);
+    const el=document.getElementById('bFill');
+    if(el)el.style.width=p+'%';
+    if(p>=100)clearInterval(iv);
+  },16);
+  setTimeout(()=>{const e=document.getElementById('bStat');if(e)e.textContent='ยืนยันสิทธิ์เรียบร้อย...';},700);
+  setTimeout(()=>{const e=document.getElementById('bSpin');if(e)e.classList.add('stop');},1500);
+  setTimeout(()=>window.location.replace(VOTE_URL),1800);
+}
+
+function renderClosed(isBefore,s1,s2){
+  showResult(`
+    <div class="closed-card ${isBefore?'before':'after'}">
+      <div class="ci">${isBefore?'⏳':'🏁'}</div>
+      <div class="ct ${isBefore?'blue':'red'}">${isBefore?'ยังไม่ถึงเวลาเปิดลงคะแนน':'ปิดรับการลงคะแนนแล้ว'}</div>
+      <div class="cd">ท่านจะสามารถเข้าสู่ระบบได้ในช่วงเวลาที่กำหนดเท่านั้น<br>ขอขอบพระคุณในความร่วมมือ</div>
+      <div class="sched">
+        <div class="sched-item"><div class="sched-label">เวลาเปิดระบบ</div><div class="sched-val">${s1}</div></div>
+        <div class="sched-div"></div>
+        <div class="sched-item"><div class="sched-label">เวลาปิดระบบ</div><div class="sched-val">${s2}</div></div>
+      </div>
+      <p class="of">${ORG_NAME}</p>
+    </div>`);
+}
+
+function renderOutOfZone(la,lo,zones){
+  const{zone,dist}=nearestZone(la,lo,zones);
+  const distTxt=zone?`ท่านอยู่ห่างจาก <strong style="color:var(--red)">${zone.name}</strong><br>ประมาณ <strong style="color:var(--red)">${dist.toLocaleString()} เมตร</strong>`:'กรุณาเดินทางมายังจุดเลือกตั้ง';
+  showResult(`
+    <div class="zone-card">
+      <div class="zone-x-wrap">
+        <div class="zone-ring"></div><div class="zone-ring"></div>
+        <div class="zone-x-circle">🚫</div>
+      </div>
+      <div class="zone-title">คุณไม่ได้อยู่ในพื้นที่<br>บริเวณหน่วยเลือกตั้ง</div>
+      <div class="zone-sub">ขออภัย ท่านไม่ได้อยู่ในเขตพื้นที่ที่กำหนด<br><strong>ไม่สามารถลงคะแนนได้</strong></div>
+      <div class="zone-dist-box">📍 ${distTxt}</div>
+      <button class="btn btn-retry" onclick="retryGeo()">🔄 เช็คพิกัดใหม่อีกครั้ง</button>
+      <div class="btn-note">หากมีปัญหา กรุณาติดต่อเจ้าหน้าที่</div>
+    </div>`);
+}
+
+function renderGeoError(msg){
+  showResult(`
+    <div class="err-card">
+      <div class="err-icon">📡</div>
+      <div class="err-title">ไม่สามารถระบุตำแหน่งได้</div>
+      <div class="err-msg">${String(msg||'กรุณาเปิด Location Services แล้วลองใหม่').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>')}</div>
+      <button class="btn btn-retry" onclick="retryGeo()">🔄 ลองอีกครั้ง</button>
+      <div class="btn-note" style="margin-top:10px">💡 ถ้าแถบ URL แสดงไอคอน 🔒 ให้กดแล้วเปิด "ตำแหน่งที่ตั้ง"</div>
+    </div>`);
+}
+
+// ════════════════════════════════════════
+//  GEO ENGINE
+// ════════════════════════════════════════
+function geoErrMsg(e){
+  if(!e)return'เกิดข้อผิดพลาด';
+  if(e.code===1)return'กรุณาอนุญาตการเข้าถึงตำแหน่งในเบราว์เซอร์\nแตะ "เช็คพิกัดใหม่อีกครั้ง" หลังจากอนุญาตแล้ว';
+  if(e.code===2)return'ไม่สามารถรับสัญญาณได้ในขณะนี้\nกรุณาออกสู่พื้นที่โล่งหรือเปิด Wi-Fi แล้วลองใหม่';
+  if(e.code===3)return'หมดเวลารอสัญญาณ\nกรุณาเปิด Location Services แล้วลองใหม่';
+  return e.message||'ไม่สามารถระบุตำแหน่งได้';
+}
+
+let _geoWatchIds=[];
+function clearGeoWatches(){
+  _geoWatchIds.forEach(id=>{try{navigator.geolocation.clearWatch(id);}catch(_){}});
+  _geoWatchIds=[];
+}
+
+let _progTimer=null,_progPct=0;
+function startProgress(){
+  _progPct=0;clearInterval(_progTimer);
+  _progTimer=setInterval(()=>{
+    const target=_progPct<70?_progPct+1.8:_progPct<90?_progPct+.4:_progPct+.05;
+    _progPct=Math.min(target,94);
+    const el=document.getElementById('geoFill');if(el)el.style.width=_progPct+'%';
+  },80);
+}
+function finishProgress(){
+  clearInterval(_progTimer);
+  const el=document.getElementById('geoFill');if(el)el.style.width='100%';
+}
+function setGeoStatus(txt){const el=document.getElementById('geoStat');if(el)el.textContent=txt;}
+function setGeoDesc(txt){const el=document.getElementById('geoDesc');if(el)el.innerHTML=txt;}
+function setGeoAttempt(txt){const el=document.getElementById('geoAttempt');if(el)el.textContent=txt;}
+
+let _geoAttemptCount=0;
+
+function checkGeo(){
+  return new Promise((resolve,reject)=>{
+    if(!navigator.geolocation){
+      reject('เบราว์เซอร์นี้ไม่รองรับ Location Services\nกรุณาใช้ Chrome, Safari, หรือ Edge');return;
+    }
+    _geoAttemptCount++;
+    setGeoAttempt(_geoAttemptCount>1?`ครั้งที่ ${_geoAttemptCount}`:'');
+
+    let best=null,done=false,permDenied=false;
+
+    const finish=(pos)=>{
+      if(done)return;done=true;
+      clearGeoWatches();clearTimeout(masterTimer);clearInterval(_progTimer);resolve(pos);
+    };
+    const fail=(err)=>{
+      if(done)return;done=true;
+      clearGeoWatches();clearTimeout(masterTimer);clearInterval(_progTimer);reject(err);
+    };
+
+    const masterTimer=setTimeout(()=>{
+      if(done)return;
+      if(best){
+        setGeoStatus('✅ ใช้ตำแหน่งที่ดีที่สุดที่ได้');
+        finish(best);
+      }else if(permDenied){
+        fail(geoErrMsg({code:1}));
+      }else{
+        fail(geoErrMsg({code:3}));
+      }
+    },GEO_TIMEOUT_MS);
+
+    const onPos=(p,src)=>{
+      const pos={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,src};
+      setGeoStatus(`📍 ${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)} · ±${Math.round(pos.acc)}m`);
+      if(!best||pos.acc<best.acc)best=pos;
+      if(pos.acc<=TARGET_ACC_M&&!done)finish(pos);
+    };
+    const onErr=(e,src)=>{
+      if(e.code===1){permDenied=true;fail(geoErrMsg(e));return;}
+      setGeoStatus(`⚠ รอสัญญาณ (${src})...`);
+    };
+
+    setGeoDesc('ระบบกำลังระบุพิกัดของท่าน<br>กรุณาอยู่นิ่งสักครู่');
+    setGeoStatus('เปิด Location Services...');
+
+    // Strategy 1: watchPosition dual mode
+    try{
+      const w1=navigator.geolocation.watchPosition(
+        p=>onPos(p,'GPS'),e=>onErr(e,'GPS'),
+        {enableHighAccuracy:true,timeout:GEO_TIMEOUT_MS,maximumAge:8000}
+      );_geoWatchIds.push(w1);
+    }catch(_){}
+
+    try{
+      const w2=navigator.geolocation.watchPosition(
+        p=>onPos(p,'WIFI'),()=>{},
+        {enableHighAccuracy:false,timeout:GEO_TIMEOUT_MS,maximumAge:15000}
+      );_geoWatchIds.push(w2);
+    }catch(_){}
+
+    // Strategy 2: getCurrentPosition (iOS Safari)
+    setTimeout(()=>{
+      if(done)return;setGeoStatus('ค้นหาสัญญาณ GPS...');
+      try{navigator.geolocation.getCurrentPosition(p=>onPos(p,'GPS-once'),e=>onErr(e,'GPS-once'),{enableHighAccuracy:true,timeout:18000,maximumAge:8000});}catch(_){}
+    },3000);
+
+    // Strategy 3: Low-accuracy fallback (cell/SIM)
+    setTimeout(()=>{
+      if(done)return;setGeoStatus('ค้นหาผ่าน Wi-Fi / ซิม...');
+      try{navigator.geolocation.getCurrentPosition(p=>onPos(p,'CELL'),()=>{},{enableHighAccuracy:false,timeout:14000,maximumAge:25000});}catch(_){}
+    },8000);
+
+    setTimeout(()=>{if(!done&&!best)setGeoStatus('รอสัญญาณจากเสาสัญญาณ...');},12000);
+    setTimeout(()=>{if(!done&&!best)setGeoStatus('ใกล้จะได้ตำแหน่งแล้ว...');},18000);
+    setTimeout(()=>{if(!done&&best){setGeoStatus('✅ ใช้ตำแหน่งที่ดีที่สุดที่ได้');finishProgress();}},22000);
+  });
+}
+
+// ════════════════════════════════════════
+//  RETRY
+// ════════════════════════════════════════
+let _settings={},_zones=[],_geoOn=false;
+
+function retryGeo(){
+  clearGeoWatches();
+  const rs=document.getElementById('resultScreen');
+  rs.classList.remove('show');
+  document.getElementById('resultInner').innerHTML='';
+  const gs=document.getElementById('geoScreen');
+  if(gs){
+    gs.style.opacity='1';gs.style.display='flex';
+    const gf=document.getElementById('geoFill');if(gf)gf.style.width='0%';
+    setGeoDesc('ระบบกำลังระบุพิกัดของท่าน<br>กรุณาอยู่นิ่งสักครู่');
+    setGeoStatus('รอสัญญาณ GPS...');
+    setGeoAttempt('');
+  }
+  startProgress();
+  runGeoCheck();
+}
+
+async function runGeoCheck(){
+  startProgress();
+  try{
+    const pos=await checkGeo();
+    finishProgress();
+    setGeoStatus('✅ ยืนยันตำแหน่งสำเร็จ');
+    await new Promise(r=>setTimeout(r,600));
+    if(inZone(pos.lat,pos.lng,_zones)){
+      renderBooth(fmtThai(_settings.election_start),fmtThai(_settings.election_end),_settings.election_name);
+    }else{
+      renderOutOfZone(pos.lat,pos.lng,_zones);
+    }
+  }catch(e){
+    finishProgress();
+    renderGeoError(typeof e==='string'?e:geoErrMsg(e));
+  }
+}
+
+// ════════════════════════════════════════
+//  MAIN INIT
+// ════════════════════════════════════════
+async function init(){
+  document.getElementById('loadOrg').textContent=ORG_NAME;
+  document.getElementById('loadStatus').textContent='กำลังโหลดข้อมูล...';
+
+  let settings={},zones=[];
+  try{
+    const[sr,zr]=await Promise.all([
+      fetch(SB+'/rest/v1/election_settings?id=eq.1&select=election_name,election_start,election_end,is_open,geo_check_enabled',{headers:H,signal:AbortSignal.timeout(12000)}),
+      fetch(SB+'/rest/v1/election_zones?select=*&order=id.asc',{headers:H,signal:AbortSignal.timeout(12000)})
+    ]);
+    if(!sr.ok||!zr.ok) throw new Error(`HTTP ${sr.status}`);
+    settings=(await sr.json())[0]||{};
+    zones=await zr.json();
+    if(!Array.isArray(zones))zones=[];
+  }catch(e){
+    // fallback: ถ้า API ล้มเหลว ให้เข้าหน้า vote ตรง
+    document.getElementById('loadStatus').textContent='เชื่อมต่อไม่ได้ กำลังเข้าหน้าลงคะแนน...';
+    setTimeout(()=>window.location.replace(VOTE_URL),2000);
+    return;
+  }
+
+  _settings=settings;_zones=zones;
+
+  const now=Date.now();
+  const sMs=settings.election_start?new Date(settings.election_start).getTime():0;
+  const eMs=settings.election_end  ?new Date(settings.election_end).getTime():Infinity;
+  const isOpen=settings.is_open&&now>=sMs&&now<=eMs;
+  const s1=fmtThai(settings.election_start),s2=fmtThai(settings.election_end);
+  _geoOn=!!(settings.geo_check_enabled&&zones.length>0);
+
+  const ls=document.getElementById('loadScreen');
+  if(ls){ls.classList.add('hide');setTimeout(()=>{if(ls.parentNode)ls.remove();},700);}
+
+  if(!isOpen){renderClosed(now<sMs,s1,s2);return;}
+
+  if(_geoOn){
+    showGeoScreen();
+    await runGeoCheck();
+  }else{
+    renderBooth(s1,s2,settings.election_name);
+  }
+}
+
+window.addEventListener('load',()=>init());
+</script>
+</body>
+</html>

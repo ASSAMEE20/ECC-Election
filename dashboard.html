@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>Live Dashboard — เลือกตั้งสวัสดิการ 2569</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700&family=IBM+Plex+Mono:wght@400;600&family=Prompt:wght@400;600;700;800&display=swap" rel="stylesheet">
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
+<style>
+:root {
+  --bg:#f0f4ff;--surface:#ffffff;--surface2:#f5f8ff;--border:#dde4f5;
+  --blue:#2563eb;--blue-lt:#eff6ff;--green:#059669;--green-lt:#ecfdf5;
+  --red:#dc2626;--red-lt:#fef2f2;--amber:#d97706;--amber-lt:#fffbeb;
+  --violet:#7c3aed;--violet-lt:#f5f3ff;--sky:#0284c7;--teal:#0d9488;
+  --gold:#f59e0b;
+  --text:#0f172a;--text2:#334155;--muted:#64748b;
+  --r-sm:8px;--r:14px;--r-lg:20px;
+  --shadow:0 2px 12px rgba(37,99,235,.08);--shadow-md:0 6px 24px rgba(37,99,235,.12);--shadow-lg:0 16px 48px rgba(37,99,235,.16);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+/* ── Layout ── */
+html,body{height:100%;font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--text);}
+.layout{display:grid;grid-template-columns:320px 1fr;grid-template-rows:64px 1fr;min-height:100vh;height:100vh;overflow:hidden;}
+
+/* ── Topbar ── */
+.topbar{
+  grid-column:1/-1;
+  background:linear-gradient(135deg,#1d4ed8 0%,#2563eb 50%,#0284c7 100%);
+  display:flex;align-items:center;padding:0 24px;gap:12px;
+  box-shadow:0 4px 20px rgba(37,99,235,.35);z-index:10;position:relative;overflow:hidden;
+  flex-shrink:0;
+}
+.topbar::before{content:'';position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.04'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");}
+.topbar-logo{width:38px;height:38px;background:rgba(255,255,255,.2);border:1.5px solid rgba(255,255,255,.35);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.1rem;flex-shrink:0;backdrop-filter:blur(4px);}
+.topbar-brand{flex:1;min-width:0}
+.topbar-title{font-family:'Prompt',sans-serif;font-weight:700;font-size:1rem;color:#fff;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.topbar-org{font-size:.65rem;color:rgba(255,255,255,.65);margin-top:1px;}
+.live-pill{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);color:#fff;padding:5px 12px;border-radius:99px;font-size:.68rem;font-weight:700;letter-spacing:.06em;white-space:nowrap;}
+.live-dot{width:7px;height:7px;background:#4ade80;border-radius:50%;flex-shrink:0;box-shadow:0 0 0 3px rgba(74,222,128,.3);animation:blink 1.4s ease infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+.conn-pill{display:flex;align-items:center;gap:5px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);color:rgba(255,255,255,.8);padding:4px 10px;border-radius:99px;font-size:.65rem;font-weight:600;white-space:nowrap;}
+.conn-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;transition:background .4s}
+.conn-dot.ok{background:#4ade80}.conn-dot.err{background:#f87171;animation:blink .8s ease infinite}.conn-dot.loading{background:#fbbf24;animation:blink .8s ease infinite}
+.clock-pill{font-family:'IBM Plex Mono',monospace;font-size:.72rem;color:rgba(255,255,255,.9);background:rgba(0,0,0,.2);padding:5px 10px;border-radius:7px;white-space:nowrap;border:1px solid rgba(255,255,255,.1);}
+
+/* Download button */
+.download-btn{display:flex;align-items:center;gap:5px;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.35);color:#fff;padding:5px 12px;border-radius:8px;font-size:.68rem;font-weight:700;white-space:nowrap;cursor:pointer;transition:background .15s;font-family:'Sarabun',sans-serif;}
+.download-btn:hover{background:rgba(255,255,255,.25);}
+.download-btn:active{background:rgba(255,255,255,.35);}
+
+/* Print styles for download */
+@media print{
+  .topbar,.topbar *{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+  .layout{display:block!important;height:auto!important;overflow:visible!important;}
+  .sidebar{overflow:visible!important;height:auto!important;border-right:none!important;display:block!important;width:100%!important;}
+  .main{overflow:visible!important;height:auto!important;display:block!important;}
+  #closedOverlay{display:none!important;}
+  .download-btn,.conn-pill,.live-pill,.clock-pill{display:none!important;}
+}
+
+/* ── Sidebar ── scroll ได้เพื่อให้เห็น total-votes-card และกราฟ */
+.sidebar{background:var(--surface);border-right:1px solid var(--border);padding:14px 14px;overflow-y:auto;display:flex;flex-direction:column;gap:12px;}
+.sidebar::-webkit-scrollbar{width:4px}.sidebar::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+.sec-title{font-family:'Prompt',sans-serif;font-size:.6rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;display:flex;align-items:center;gap:7px;}
+.sec-title::after{content:'';flex:1;height:1px;background:var(--border)}
+
+/* ── Stat cards ── */
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.stat-card{border-radius:var(--r);padding:12px 10px;position:relative;overflow:hidden;border:1px solid transparent;}
+.stat-card.c-total{background:var(--blue-lt);border-color:#bfdbfe}
+.stat-card.c-voted{background:var(--green-lt);border-color:#a7f3d0}
+.stat-card.c-absent{background:var(--red-lt);border-color:#fecaca}
+.stat-card.c-novote{background:var(--amber-lt);border-color:#fde68a}
+.stat-card-icon{width:28px;height:28px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:.8rem;margin-bottom:6px;}
+.c-total .stat-card-icon{background:#dbeafe}.c-voted .stat-card-icon{background:#d1fae5}.c-absent .stat-card-icon{background:#fee2e2}.c-novote .stat-card-icon{background:#fef3c7}
+.stat-label{font-size:.58rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px}
+.stat-value{font-family:'Prompt',sans-serif;font-size:1.7rem;font-weight:800;line-height:1}
+.c-total .stat-value{color:var(--blue)}.c-voted .stat-value{color:var(--green)}.c-absent .stat-value{color:var(--red)}.c-novote .stat-value{color:var(--amber)}
+.stat-sub{font-size:.6rem;color:var(--muted);margin-top:2px}
+
+/* ── Turnout ring ── */
+.turnout-panel{background:linear-gradient(135deg,#eff6ff,#f0fdf4);border:1px solid #bfdbfe;border-radius:var(--r);padding:14px;}
+.turnout-ring-wrap{display:flex;align-items:center;gap:12px}
+.ring-outer{width:72px;height:72px;flex-shrink:0;border-radius:50%;position:relative;background:conic-gradient(var(--blue) 0deg, var(--border) 0deg);display:flex;align-items:center;justify-content:center;transition:background 1s ease;box-shadow:0 4px 14px rgba(37,99,235,.2);}
+.ring-inner{width:54px;height:54px;background:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-direction:column;box-shadow:0 2px 8px rgba(0,0,0,.06);}
+.ring-pct{font-family:'Prompt',sans-serif;font-size:.88rem;font-weight:800;color:var(--blue);line-height:1}
+.ring-lbl{font-size:.42rem;color:var(--muted);font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+.turnout-detail{flex:1;min-width:0}
+.td-title{font-weight:700;font-size:.78rem;color:var(--text2);margin-bottom:5px}
+.td-row{display:flex;justify-content:space-between;align-items:center;font-size:.68rem;color:var(--muted);margin-bottom:3px}
+.td-row b{font-family:'IBM Plex Mono',monospace;font-weight:600}
+.td-row .green{color:var(--green)}.td-row .red{color:var(--red)}
+.progress-thin{height:4px;background:var(--border);border-radius:99px;overflow:hidden;margin-top:2px}
+.progress-thin .fill{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--blue),#38bdf8);transition:width 1s ease}
+
+/* ── Charts ── */
+.chart-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:12px;}
+.cp-head{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+.cp-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.cp-title{font-size:.65rem;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.06em}
+.chart-wrap-sm{position:relative;height:108px}
+.chart-wrap-md{position:relative;height:160px}
+.total-votes-card{background:linear-gradient(135deg,#7c3aed,#6d28d9);border-radius:var(--r);padding:12px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 6px 20px rgba(124,58,237,.3);}
+.tv-icon{font-size:1.4rem}
+.tv-label{font-size:.6rem;color:rgba(255,255,255,.65);text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+.tv-val{font-family:'Prompt',sans-serif;font-size:1.6rem;font-weight:800;color:#fff;line-height:1}
+.tv-sub{font-size:.6rem;color:rgba(255,255,255,.6);margin-top:1px}
+
+/* ── Main area ── */
+.main{padding:16px;overflow-y:auto;display:flex;flex-direction:column;gap:14px;}
+.main::-webkit-scrollbar{width:5px}.main::-webkit-scrollbar-thumb{background:var(--border);border-radius:5px}
+.main-header{display:flex;align-items:center;justify-content:space-between;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:12px 16px;box-shadow:var(--shadow);}
+.main-header-title{font-family:'Prompt',sans-serif;font-size:.95rem;font-weight:700;color:var(--text)}
+.update-badge{font-size:.65rem;color:var(--muted);background:var(--surface2);border:1px solid var(--border);padding:3px 9px;border-radius:6px;font-family:'IBM Plex Mono',monospace;}
+
+/* ── Candidate grid ── 6 คอลัมน์ รูปใหญ่เต็ม card */
+.can-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:14px}
+
+.ccard{
+  background:var(--surface);border:2px solid var(--border);
+  border-radius:var(--r-lg);overflow:visible;
+  box-shadow:var(--shadow);transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease;
+  display:flex;flex-direction:column;position:relative;
+}
+.ccard:hover{transform:translateY(-5px);box-shadow:var(--shadow-lg)}
+.ccard.rank1{border-color:#fcd34d;box-shadow:0 8px 32px rgba(245,158,11,.22)}
+.ccard.rank2{border-color:#94a3b8}
+.ccard.rank3{border-color:#b45309}
+
+.ccard-top{height:5px;border-radius:18px 18px 0 0;flex-shrink:0}
+.rank1 .ccard-top{background:linear-gradient(90deg,#f59e0b,#fcd34d,#fbbf24)}
+.rank2 .ccard-top{background:linear-gradient(90deg,#94a3b8,#cbd5e1)}
+.rank3 .ccard-top{background:linear-gradient(90deg,#b45309,#d97706)}
+.ccard:nth-child(n+4) .ccard-top{background:linear-gradient(90deg,var(--blue),var(--sky))}
+
+.ccard-body{padding:14px 10px 12px;flex:1;display:flex;flex-direction:column;align-items:center;text-align:center}
+
+.rank-tag{position:absolute;top:10px;right:8px;font-size:.78rem;font-weight:800;padding:4px 9px;border-radius:7px;font-family:'Prompt',sans-serif;letter-spacing:.01em;box-shadow:0 2px 6px rgba(0,0,0,.12);}
+.rank1 .rank-tag{background:#f59e0b;color:#fff;}
+.rank2 .rank-tag{background:#64748b;color:#fff;}
+.rank3 .rank-tag{background:#b45309;color:#fff;}
+.ccard:nth-child(n+4) .rank-tag{background:var(--blue);color:#fff;}
+
+.num-badge{position:absolute;top:10px;left:8px;font-family:'Prompt',sans-serif;font-size:.82rem;font-weight:800;padding:4px 9px;border-radius:7px;background:var(--text);color:#fff;box-shadow:0 2px 6px rgba(0,0,0,.18);}
+.rank1 .num-badge{background:#f59e0b}
+
+.winner-crown{
+  display:none;position:absolute;
+  top:-18px;left:50%;transform:translateX(-50%);
+  font-size:1.4rem;filter:drop-shadow(0 2px 6px rgba(0,0,0,.25));
+  z-index:5;pointer-events:none;
+}
+.rank1 .winner-crown{display:block}
+
+/* รูปผู้สมัคร — เต็ม card, min 120px max 180px */
+.can-img-wrap{
+  width:calc(100% - 8px);min-width:120px;max-width:180px;
+  aspect-ratio:1/1;border-radius:14px;overflow:hidden;
+  border:3px solid var(--border);margin:8px 0 10px;
+  box-shadow:0 6px 18px rgba(0,0,0,.12);flex-shrink:0;
+}
+.rank1 .can-img-wrap{border-color:#fcd34d;box-shadow:0 6px 20px rgba(245,158,11,.3);}
+.rank2 .can-img-wrap{border-color:#94a3b8;}
+.rank3 .can-img-wrap{border-color:#b45309;}
+.can-img-wrap img{width:100%;height:100%;object-fit:cover;display:block}
+
+.can-name{font-weight:700;font-size:.9rem;line-height:1.3;color:var(--text)}
+.can-dept{font-size:.68rem;color:var(--muted);margin:3px 0 10px}
+
+.vote-box{border-radius:12px;padding:10px 12px;width:100%;background:linear-gradient(135deg,#eff6ff,#dbeafe);border:1px solid #bfdbfe;}
+.rank1 .vote-box{background:linear-gradient(135deg,#fffbeb,#fef3c7);border-color:#fde68a}
+.vote-cnt{font-family:'Prompt',sans-serif;font-size:1.7rem;font-weight:800;color:var(--blue);line-height:1}
+.rank1 .vote-cnt{color:#d97706}
+.vote-pct{font-size:.68rem;color:var(--muted);margin-top:2px}
+.vote-label{font-size:.58rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px;font-weight:700}
+
+.vprog{height:4px;background:var(--border);border-radius:99px;overflow:hidden;margin-top:8px;width:100%}
+.vprog-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--blue),#38bdf8);transition:width 1s cubic-bezier(.23,1,.32,1)}
+.rank1 .vprog-fill{background:linear-gradient(90deg,#f59e0b,#fcd34d)}
+
+/* ── Official closed announcement overlay ── */
+/* BUG-FIX: แยก 2 สถานะ — show_realtime=false vs หลังปิดโหวต */
+#closedOverlay{
+  position:fixed;inset:0;
+  background:linear-gradient(135deg,rgba(30,58,138,.96),rgba(15,23,42,.98));
+  backdrop-filter:blur(10px);
+  display:none;align-items:center;justify-content:center;z-index:999;
+  flex-direction:column;gap:16px;
+  padding:20px;
+}
+.co-card{
+  background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);
+  border-radius:28px;padding:44px 40px;text-align:center;max-width:420px;width:100%;
+}
+.co-icon{font-size:3.5rem;display:block;margin-bottom:16px}
+.co-title{font-family:'Prompt',sans-serif;font-size:1.5rem;font-weight:700;color:#fff;margin-bottom:8px}
+.co-sub{font-size:.85rem;color:rgba(255,255,255,.5);line-height:1.6}
+
+/* ── Official result announcement (post-election) ── */
+#officialBanner{
+  background:linear-gradient(135deg,#0f172a,#1e3a5f);
+  border-radius:16px;padding:20px 22px;border:2px solid #fcd34d;
+  box-shadow:0 8px 32px rgba(245,158,11,.25);
+  display:none;
+  position:relative;overflow:hidden;
+}
+#officialBanner::before{
+  content:'';position:absolute;inset:0;
+  background:radial-gradient(ellipse at top left, rgba(245,158,11,.12) 0%, transparent 70%);
+  pointer-events:none;
+}
+.ob-seal{font-size:2.4rem;margin-bottom:10px;}
+.ob-title{font-family:'Prompt',sans-serif;font-size:1.1rem;font-weight:800;color:#fcd34d;margin-bottom:4px;letter-spacing:.03em;}
+.ob-sub{font-size:.78rem;color:rgba(255,255,255,.55);margin-bottom:14px;}
+.ob-timestamp{
+  display:inline-flex;align-items:center;gap:6px;
+  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);
+  color:rgba(255,255,255,.75);padding:5px 12px;border-radius:8px;
+  font-size:.72rem;font-family:'IBM Plex Mono',monospace;
+}
+.ob-badge{
+  display:inline-block;background:linear-gradient(135deg,#f59e0b,#fcd34d);
+  color:#0f172a;font-size:.62rem;font-weight:800;padding:3px 10px;
+  border-radius:99px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:12px;
+}
+
+/* ── Loading ── */
+.loading-msg{grid-column:1/-1;text-align:center;padding:60px 20px;color:var(--muted);font-size:.9rem;}
+
+/* ── Responsive ── */
+@media(max-width:1400px){
+  .can-grid{grid-template-columns:repeat(6,1fr);}
+}
+@media(max-width:1100px){
+  .can-grid{grid-template-columns:repeat(4,1fr);}
+}
+@media(max-width:960px){
+  html,body{overflow:auto;}
+  .layout{grid-template-columns:1fr;grid-template-rows:60px auto 1fr;height:auto;overflow:visible;}
+  .sidebar{border-right:none;border-bottom:1px solid var(--border);flex-direction:row;flex-wrap:wrap;overflow-x:auto;padding:12px;gap:10px;}
+  .stat-grid{grid-template-columns:repeat(4,1fr);gap:7px;min-width:340px;}
+  .main{padding:12px;}
+  .can-grid{grid-template-columns:repeat(3,1fr);gap:12px;}
+}
+@media(max-width:500px){
+  .can-grid{grid-template-columns:repeat(2,1fr);}
+  .topbar{padding:0 12px;gap:8px;}
+  .download-btn span{display:none;}
+}
+
+/* ── Export snapshot area ── */
+/* เมื่อ export ซ่อน sidebar และ topbar controls บางอย่าง */
+</style>
+</head>
+<body>
+
+<!-- Closed / Not enabled overlay -->
+<div id="closedOverlay">
+  <div class="co-card">
+    <span class="co-icon" id="closedIcon">🔒</span>
+    <div class="co-title" id="closedTitle">ยังไม่เปิดแสดงผล</div>
+    <div class="co-sub" id="closedSub">ผู้ดูแลระบบยังไม่เปิดใช้งาน Real-time Dashboard<br>กรุณารอสักครู่</div>
+  </div>
+</div>
+
+<div class="layout" id="mainLayout">
+  <!-- Topbar -->
+  <header class="topbar" id="topbar">
+    <div class="topbar-logo">🗳️</div>
+    <div class="topbar-brand">
+      <div class="topbar-title" id="electionLabel">การเลือกตั้งคณะกรรมการสวัสดิการ</div>
+      <div class="topbar-org">LIVE ELECTION DASHBOARD · ผลการเลือกตั้งแบบเรียลไทม์</div>
+    </div>
+    <div class="live-pill"><div class="live-dot"></div>LIVE</div>
+    <div class="conn-pill" id="connPill">
+      <div class="conn-dot loading" id="connDot"></div>
+      <span id="connLabel">กำลังเชื่อมต่อ</span>
+    </div>
+    <div class="clock-pill" id="clockPill">--:--:--</div>
+    <!-- ปุ่มดาวน์โหลดหน้า Dashboard -->
+    <button class="download-btn" onclick="downloadDashboard()" title="ดาวน์โหลดหน้า Dashboard">
+      ⬇️ <span>ดาวน์โหลด</span>
+    </button>
+  </header>
+
+  <!-- Sidebar -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sec-title">สถิติผู้ใช้สิทธิ์</div>
+    <div class="stat-grid">
+      <div class="stat-card c-total">
+        <div class="stat-card-icon">👥</div>
+        <div class="stat-label">ผู้มีสิทธิ์</div>
+        <div class="stat-value" id="totalN">—</div>
+        <div class="stat-sub">คนทั้งหมด</div>
+      </div>
+      <div class="stat-card c-voted">
+        <div class="stat-card-icon">✅</div>
+        <div class="stat-label">ใช้สิทธิ์แล้ว</div>
+        <div class="stat-value" id="votedN">—</div>
+        <div class="stat-sub" id="pctN">0% ของทั้งหมด</div>
+      </div>
+      <div class="stat-card c-absent">
+        <div class="stat-card-icon">⏳</div>
+        <div class="stat-label">ยังไม่ใช้สิทธิ์</div>
+        <div class="stat-value" id="notVotedN">—</div>
+        <div class="stat-sub">คน</div>
+      </div>
+      <div class="stat-card c-novote">
+        <div class="stat-card-icon">🚫</div>
+        <div class="stat-label">ไม่ประสงค์</div>
+        <div class="stat-value" id="noVoteN">—</div>
+        <div class="stat-sub">คะแนน</div>
+      </div>
+    </div>
+
+    <div class="sec-title" style="margin-top:2px">อัตราการใช้สิทธิ์</div>
+    <div class="turnout-panel">
+      <div class="turnout-ring-wrap">
+        <div class="ring-outer" id="ringOuter">
+          <div class="ring-inner">
+            <div class="ring-pct" id="ringPct">0%</div>
+            <div class="ring-lbl">Turnout</div>
+          </div>
+        </div>
+        <div class="turnout-detail">
+          <div class="td-title">สัดส่วนผู้มาใช้สิทธิ์</div>
+          <div class="td-row"><span>✅ มาแล้ว</span><b class="green" id="tdVoted">0</b></div>
+          <div class="td-row"><span>⏳ ยังไม่มา</span><b class="red" id="tdAbsent">0</b></div>
+          <div class="progress-thin" style="margin-top:6px">
+            <div class="fill" id="progressFill" style="width:0%"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sec-title" style="margin-top:2px">กราฟสรุป</div>
+    <div class="chart-panel">
+      <div class="cp-head"><div class="cp-dot" style="background:#10b981"></div><div class="cp-title">สัดส่วนผู้มาใช้สิทธิ์</div></div>
+      <div class="chart-wrap-sm"><canvas id="chartAtt"></canvas></div>
+    </div>
+    <div class="chart-panel">
+      <div class="cp-head"><div class="cp-dot" style="background:var(--blue)"></div><div class="cp-title">สัดส่วนคะแนน (%)</div></div>
+      <div class="chart-wrap-md"><canvas id="chartVotes"></canvas></div>
+    </div>
+  </aside>
+
+  <!-- Main content -->
+  <main class="main">
+    <!-- BUG-FIX: Official announcement banner (แสดงหลังปิดรับคะแนน) -->
+    <div id="officialBanner">
+      <div style="position:relative;z-index:1;">
+        <div class="ob-seal">📜</div>
+        <div class="ob-badge">ประกาศอย่างเป็นทางการ</div>
+        <div class="ob-title">ผลการเลือกตั้งอย่างเป็นทางการ</div>
+        <div class="ob-sub" id="obElectionName">คณะกรรมการสวัสดิการ 2569</div>
+        <div class="ob-timestamp" id="obTimestamp">
+          🕐 <span>—</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="main-header">
+      <div class="main-header-title">🏆 อันดับคะแนนผู้สมัคร</div>
+      <div class="update-badge" id="lastUpdate">กำลังเชื่อมต่อ...</div>
+    </div>
+
+    <div class="can-grid" id="canList">
+      <div class="loading-msg">⏳ กำลังโหลดข้อมูล...</div>
+    </div>
+  </main>
+</div>
+
+<script>
+const SB  = 'https://bpnzstkbeltpxpyolczo.supabase.co';
+const KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJwbnpzdGtiZWx0cHhweW9sY3pvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg2NDI1MTgsImV4cCI6MjA5NDIxODUxOH0.gaGgXws0ZGy5DWJ99jCu3drZH3_Owee0pBphmlFTonE';
+const H   = {'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'application/json'};
+const PAL = ['#2563eb','#0284c7','#7c3aed','#db2777','#d97706','#059669','#dc2626','#0d9488','#ea580c','#65a30d'];
+
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+
+// AbortSignal.timeout polyfill
+if(!AbortSignal.timeout){
+  AbortSignal.timeout=function(ms){const c=new AbortController();setTimeout(()=>c.abort(),ms);return c.signal;};
+}
+
+// Clock
+setInterval(()=>{const el=document.getElementById('clockPill');if(el)el.textContent=new Date().toLocaleTimeString('th-TH',{hour12:false,timeZone:'Asia/Bangkok'});},1000);
+document.getElementById('clockPill').textContent=new Date().toLocaleTimeString('th-TH',{hour12:false,timeZone:'Asia/Bangkok'});
+
+// Connection status
+let _errCount=0;
+function setConnStatus(state,label){
+  const dot=document.getElementById('connDot');
+  const lbl=document.getElementById('connLabel');
+  if(dot)dot.className='conn-dot '+state;
+  if(lbl)lbl.textContent=label;
+}
+
+function setRing(pct){
+  const el=document.getElementById('ringOuter');
+  const deg=Math.round(pct*3.6);
+  el.style.background=`conic-gradient(#2563eb ${deg}deg, #dde4f5 ${deg}deg)`;
+}
+
+let chartAtt, chartVotes;
+let _updating=false;
+
+// ── BUG-FIX: ดึงข้อมูล election_settings เพิ่ม is_open, election_end ─────
+async function update(){
+  if(_updating) return;
+  _updating=true;
+  setConnStatus('loading','กำลังโหลด...');
+  try{
+    const [dRes,sRes]=await Promise.all([
+      fetch(SB+'/rest/v1/rpc/get_dashboard_data',{
+        method:'POST',headers:H,body:'{}',
+        signal:AbortSignal.timeout(12000)
+      }),
+      fetch(SB+'/rest/v1/election_settings?id=eq.1&select=show_realtime,election_name,is_open,election_end',{
+        headers:H,
+        signal:AbortSignal.timeout(12000)
+      })
+    ]);
+
+    if(!dRes.ok||!sRes.ok) throw new Error(`HTTP ${dRes.status}/${sRes.status}`);
+
+    const d=await dRes.json();
+    const setArr=await sRes.json();
+    const s=(Array.isArray(setArr)?setArr[0]:null)||{};
+    const overlay=document.getElementById('closedOverlay');
+
+    // BUG-FIX: logic แสดง overlay อย่างถูกต้อง
+    if(!s.show_realtime){
+      overlay.style.display='flex';
+      // ตรวจสอบว่าปิดโหวตแล้วหรือยัง
+      const now=Date.now();
+      const endMs=s.election_end?new Date(s.election_end).getTime():0;
+      const electionEnded=endMs>0&&now>endMs;
+      if(electionEnded){
+        document.getElementById('closedIcon').textContent='🏁';
+        document.getElementById('closedTitle').textContent='การเลือกตั้งสิ้นสุดแล้ว';
+        document.getElementById('closedSub').textContent='รอประกาศผลอย่างเป็นทางการจากผู้ดูแลระบบ';
+      }else{
+        document.getElementById('closedIcon').textContent='🔒';
+        document.getElementById('closedTitle').textContent='ยังไม่เปิดแสดงผล';
+        document.getElementById('closedSub').innerHTML='ผู้ดูแลระบบยังไม่เปิดใช้งาน Real-time Dashboard<br>กรุณารอสักครู่';
+      }
+      setConnStatus('ok','เชื่อมต่อแล้ว');
+      _errCount=0;_updating=false;return;
+    }
+    overlay.style.display='none';
+    if(!d||!d.success){_updating=false;return;}
+
+    if(s.election_name){
+      document.getElementById('electionLabel').textContent=s.election_name;
+      document.getElementById('obElectionName').textContent=s.election_name;
+    }
+
+    // BUG-FIX: แสดง official banner เมื่อปิดรับคะแนนแล้ว
+    const nowMs=Date.now();
+    const endMs=s.election_end?new Date(s.election_end).getTime():0;
+    const electionClosed=!s.is_open||(endMs>0&&nowMs>endMs);
+    const banner=document.getElementById('officialBanner');
+    if(electionClosed){
+      banner.style.display='block';
+      const closedAt=endMs?new Date(endMs).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',dateStyle:'medium',timeStyle:'short'}):'—';
+      document.getElementById('obTimestamp').innerHTML=`🕐 <span>ปิดรับคะแนน: ${closedAt}</span>`;
+    }else{
+      banner.style.display='none';
+    }
+
+    const voted=d.voted||0,notVoted=d.notVoted||0,total=d.total||0;
+    const pct=d.percent||0,noVote=d.noVote||0,totalVotes=d.totalVotes||0;
+
+    document.getElementById('totalN').textContent=total.toLocaleString();
+    document.getElementById('votedN').textContent=voted.toLocaleString();
+    document.getElementById('pctN').textContent=pct+'% ของทั้งหมด';
+    document.getElementById('notVotedN').textContent=notVoted.toLocaleString();
+    document.getElementById('noVoteN').textContent=noVote.toLocaleString();
+    document.getElementById('lastUpdate').textContent='อัปเดต '+new Date().toLocaleTimeString('th-TH',{hour12:false,timeZone:'Asia/Bangkok'});
+    document.getElementById('ringPct').textContent=pct+'%';
+    document.getElementById('tdVoted').textContent=voted.toLocaleString();
+    document.getElementById('tdAbsent').textContent=notVoted.toLocaleString();
+    document.getElementById('progressFill').style.width=pct+'%';
+    setRing(pct);
+
+    _errCount=0;
+    setConnStatus('ok','เชื่อมต่อแล้ว');
+
+    const candidates=d.candidates||[];
+    const totalVotesCan=candidates.reduce((s,c)=>s+(c.votes||0),0);
+
+    // ── Doughnut chart ──────────────────────────────────────────
+    if(!chartAtt){
+      chartAtt=new Chart(document.getElementById('chartAtt'),{
+        type:'doughnut',
+        data:{labels:['ใช้สิทธิ์แล้ว','ยังไม่ใช้'],datasets:[{data:[voted,notVoted],backgroundColor:['#059669','#dc2626'],borderWidth:0,hoverOffset:6}]},
+        options:{cutout:'65%',maintainAspectRatio:false,plugins:{
+          legend:{display:true,position:'bottom',labels:{boxWidth:9,font:{size:10,family:'Sarabun'},padding:10}},
+          datalabels:{color:'#fff',font:{weight:'bold',size:10},formatter:(v,c)=>{const s=c.dataset.data.reduce((a,b)=>a+b,0);return s?(v*100/s).toFixed(0)+'%':'';}},
+        }},
+        plugins:[ChartDataLabels]
+      });
+    }else{
+      chartAtt.data.datasets[0].data=[voted,notVoted];
+      chartAtt.update('active');
+    }
+
+    // ── Pie chart ────────────────────────────────────────────────
+    const labels=candidates.map(c=>'เบอร์ '+c.number);
+    const votes=candidates.map(c=>c.votes||0);
+    const colors=candidates.map((_,i)=>PAL[i%PAL.length]);
+    if(!chartVotes){
+      chartVotes=new Chart(document.getElementById('chartVotes'),{
+        type:'pie',
+        data:{labels,datasets:[{data:votes,backgroundColor:colors,borderWidth:2,borderColor:'#fff',hoverOffset:8}]},
+        options:{maintainAspectRatio:false,layout:{padding:8},plugins:{
+          legend:{display:true,position:'bottom',labels:{boxWidth:9,font:{size:10,family:'Sarabun'},padding:8}},
+          datalabels:{color:'#fff',font:{size:11,weight:'bold'},textShadowBlur:4,textShadowColor:'rgba(0,0,0,.3)',formatter:(v,c)=>{const s=c.dataset.data.reduce((a,b)=>a+b,0);return(s&&v)?(v*100/s).toFixed(1)+'%':''}},
+        }},
+        plugins:[ChartDataLabels]
+      });
+    }else{
+      chartVotes.data.labels=labels;
+      chartVotes.data.datasets[0].data=votes;
+      chartVotes.data.datasets[0].backgroundColor=colors;
+      chartVotes.update('active');
+    }
+
+    // ── Candidate cards ───────────────────────────────────────────
+    if(!candidates.length){
+      document.getElementById('canList').innerHTML='<div class="loading-msg">ยังไม่มีข้อมูลผู้สมัคร</div>';
+    }else{
+      const rankClass=['rank1','rank2','rank3'];
+      const rankLabel=['🥇 อันดับ 1','🥈 อันดับ 2','🥉 อันดับ 3'];
+      document.getElementById('canList').innerHTML=candidates.map((c,i)=>{
+        const pctStr=totalVotesCan?((c.votes/totalVotesCan)*100).toFixed(1):'0.0';
+        const rc=rankClass[i]||'';
+        const rl=rankLabel[i]||'อันดับ '+(i+1);
+        return`<div class="ccard ${rc}">
+          <div class="winner-crown">👑</div>
+          <div class="ccard-top"></div>
+          <div class="ccard-body">
+            <div class="num-badge">เบอร์ ${esc(String(c.number))}</div>
+            <div class="rank-tag">${rl}</div>
+            <div class="can-img-wrap">
+              <img src="${esc(c.img||'')}" onerror="this.src='https://placehold.co/200x200/eff6ff/2563eb?text=%E0%B9%84%E0%B8%A1%E0%B9%88%E0%B8%A1%E0%B8%B5%E0%B8%A3%E0%B8%B9%E0%B8%9B'" loading="lazy" alt="${esc(c.name)}">
+            </div>
+            <div class="can-name">${esc(c.name)}</div>
+            <div class="can-dept">${esc(c.dept)}</div>
+            <div class="vote-box">
+              <div class="vote-label">คะแนนที่ได้รับ</div>
+              <div class="vote-cnt">${(c.votes||0).toLocaleString()}</div>
+              <div class="vote-pct">${pctStr}% ของคะแนนทั้งหมด</div>
+            </div>
+            <div class="vprog"><div class="vprog-fill" style="width:${pctStr}%"></div></div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+  }catch(e){
+    _errCount++;
+    const isOffline=!navigator.onLine;
+    setConnStatus('err',isOffline?'ออฟไลน์':'เชื่อมต่อไม่ได้');
+    document.getElementById('lastUpdate').textContent=(isOffline?'ออฟไลน์':'เชื่อมต่อไม่ได้')+' — ลองใหม่...';
+  }finally{
+    _updating=false;
+  }
+}
+
+// ── Adaptive polling ──────────────────────────────────────────────
+let _intervalId=null;
+function scheduleNext(){
+  if(_intervalId) clearTimeout(_intervalId);
+  const delay=_errCount===0?10000:Math.min(10000+_errCount*5000,30000);
+  _intervalId=setTimeout(()=>{update().then(scheduleNext);},delay);
+}
+window.addEventListener('load',()=>{update().then(scheduleNext);});
+window.addEventListener('online',()=>{_errCount=0;if(_intervalId)clearTimeout(_intervalId);update().then(scheduleNext);});
+window.addEventListener('offline',()=>{setConnStatus('err','ออฟไลน์');});
+
+
+// ════════════════════════════════════════════════════════════════
+//  Download Dashboard — ดาวน์โหลดไฟล์ HTML ของหน้า Dashboard
+// ════════════════════════════════════════════════════════════════
+function downloadDashboard(){
+  const btn=document.querySelector('.download-btn');
+  if(btn){btn.innerHTML='⏳ <span>กำลังโหลด...</span>';btn.disabled=true;}
+  try{
+    const html=document.documentElement.outerHTML;
+    const blob=new Blob([html],{type:'text/html;charset=utf-8'});
+    const url=URL.createObjectURL(blob);
+    const stamp=new Date().toLocaleString('sv',{timeZone:'Asia/Bangkok'})
+      .replace(/[: ]/g,'-').replace(/,/g,'');
+    const elName=(document.getElementById('electionLabel').textContent||'dashboard')
+      .replace(/\s+/g,'_').substring(0,30);
+    const a=document.createElement('a');
+    a.href=url;
+    a.download=`dashboard_${elName}_${stamp}.html`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }catch(err){
+    alert('ไม่สามารถดาวน์โหลดได้: '+err.message);
+  }finally{
+    if(btn){btn.innerHTML='⬇️ <span>ดาวน์โหลด</span>';btn.disabled=false;}
+  }
+}
+</script>
+</body>
+</html>

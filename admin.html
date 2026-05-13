@@ -1,0 +1,2277 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta http-equiv="X-Frame-Options" content="DENY">
+<title>Admin — ระบบเลือกตั้งสวัสดิการ 2569</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+
+<!-- PWA -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#4f46e5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Admin Election">
+<link rel="apple-touch-icon" href="icon-192.png">
+
+<style>
+:root {
+  --bg:#f1f5f9; --surface:#fff; --surface2:#f8fafc; --surface3:#eef2f7;
+  --border:#e2e8f0; --border2:#cbd5e1;
+  --primary:#4f46e5; --primary-light:#eef2ff; --primary-dark:#3730a3;
+  --success:#16a34a; --success-light:#dcfce7;
+  --danger:#dc2626; --danger-light:#fee2e2;
+  --warn:#d97706; --warn-light:#fef3c7;
+  --text:#1e293b; --text2:#475569; --text3:#64748b; --muted:#94a3b8;
+  --font:'Noto Sans Thai',sans-serif; --mono:'IBM Plex Mono',monospace;
+  --nav-h:60px; --nav-safe:env(safe-area-inset-bottom,0px); --r-sm:6px; --r-md:10px; --r-lg:16px; --r-xl:22px;
+  --shadow-sm:0 1px 3px rgba(0,0,0,.08); --shadow-md:0 4px 16px rgba(0,0,0,.1);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;font-family:var(--font);background:var(--bg);color:var(--text);font-size:15px;line-height:1.6;}
+
+/* ── LOGIN ───────────────────────────────────── */
+#loginScreen{
+  display:flex;align-items:center;justify-content:center;
+  min-height:100vh;padding:20px;
+  background:linear-gradient(135deg,#e8f4fd 0%,#f0e8ff 50%,#ffeef8 100%);
+}
+.login-box{
+  background:var(--surface);border-radius:var(--r-xl);
+  padding:44px 40px;width:100%;max-width:420px;
+  text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.14);
+}
+.login-logo{font-size:2.6rem;margin-bottom:4px;}
+.login-badge{
+  display:inline-block;background:linear-gradient(135deg,var(--primary),var(--primary-dark));
+  color:#fff;font-size:.6rem;font-weight:700;letter-spacing:.12em;
+  padding:3px 12px;border-radius:99px;margin-bottom:14px;
+}
+.login-box h1{font-size:1.25rem;font-weight:700;margin-bottom:4px;}
+.login-box .sub{font-size:.82rem;color:var(--text3);margin-bottom:28px;}
+.pw-input-wrap{position:relative;margin-bottom:16px;text-align:left;}
+.pw-input-wrap input{
+  width:100%;padding:13px 48px 13px 16px;
+  background:var(--surface2);border:1.5px solid var(--border2);
+  border-radius:var(--r-md);font-size:1.15rem;font-family:var(--mono);
+  color:var(--text);outline:none;letter-spacing:.15em;
+  transition:border-color .2s,box-shadow .2s;
+}
+.pw-input-wrap input:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-light);}
+.pw-input-wrap input.error-shake{border-color:var(--danger);box-shadow:0 0 0 3px rgba(220,38,38,.15);animation:shake .38s ease;}
+.pw-eye{
+  position:absolute;right:12px;top:50%;transform:translateY(-50%);
+  background:none;border:none;cursor:pointer;font-size:1.1rem;
+  color:var(--text3);padding:4px;line-height:1;
+}
+.pw-eye:hover{color:var(--text);}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+#loginError{color:var(--danger);font-size:.82rem;margin-top:4px;min-height:20px;font-weight:500;text-align:left;}
+.lockout-bar{height:3px;background:var(--surface3);border-radius:2px;margin-top:10px;overflow:hidden;display:none;}
+.lockout-fill{height:100%;background:var(--danger);border-radius:2px;transition:width 1s linear;}
+/* ซ่อน keypad styles เดิม */
+.pin-dots,.keypad{display:none!important;}
+
+/* ── APP LAYOUT (Desktop) ─────────────────────── */
+#app{
+  display:none;
+  min-height:100vh;
+  /* grid: sidebar ซ้าย + topbar + content */
+}
+.desk-layout{
+  display:grid;
+  grid-template-columns:220px 1fr;
+  grid-template-rows:56px 1fr;
+  min-height:100vh;
+}
+
+/* ── TOPBAR ─────────────────────────────────── */
+.desk-topbar{
+  grid-column:1/-1;
+  background:linear-gradient(135deg,#4f46e5,#3730a3);
+  display:flex;align-items:center;padding:0 20px;gap:14px;
+  box-shadow:0 2px 12px rgba(79,70,229,.3);z-index:100;
+}
+.desk-topbar-logo{font-size:1.4rem;}
+.desk-topbar-title{font-weight:700;font-size:.95rem;color:#fff;flex:1;}
+.desk-topbar-sub{font-size:.65rem;color:rgba(255,255,255,.6);}
+.desk-topbar-actions{display:flex;align-items:center;gap:10px;}
+.desk-topbar-btn{
+  background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);
+  color:#fff;padding:5px 12px;border-radius:7px;font-size:.75rem;font-weight:600;
+  cursor:pointer;transition:.15s;font-family:var(--font);
+}
+.desk-topbar-btn:hover{background:rgba(255,255,255,.25);}
+
+/* ── LEFT NAV ────────────────────────────────── */
+.side-nav{
+  background:var(--surface);border-right:1px solid var(--border);
+  padding:14px 10px;overflow-y:auto;
+  display:flex;flex-direction:column;gap:3px;
+}
+.side-nav-item{
+  display:flex;align-items:center;gap:10px;
+  padding:10px 12px;border-radius:var(--r-md);
+  cursor:pointer;color:var(--text2);font-size:.85rem;font-weight:600;
+  border:none;background:none;text-align:left;width:100%;
+  transition:all .15s;
+}
+.side-nav-item:hover{background:var(--surface2);color:var(--text);}
+.side-nav-item.active{background:var(--primary-light);color:var(--primary);}
+.side-nav-item svg{width:18px;height:18px;stroke-width:1.8;flex-shrink:0;}
+.side-nav-item.active svg{stroke-width:2.3;}
+.side-nav-sep{height:1px;background:var(--border);margin:6px 4px;}
+.side-nav-section{font-size:.6rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;padding:10px 12px 4px;}
+
+/* ── PAGE CONTENT ────────────────────────────── */
+.page-wrap{overflow-y:auto;background:var(--bg);}
+.page{display:none;padding:22px 24px;min-height:100%;}
+.page.active{display:block;}
+.page-header{margin-bottom:18px;}
+.page-header h1{font-size:1.3rem;font-weight:700;}
+.page-header p{font-size:.82rem;color:var(--text3);}
+
+/* ── ซ่อน bottom nav เดิม ── */
+.bot-nav,.bot-nav-item{display:none!important;}
+
+/* ── CARDS ──────────────────────────────────────── */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow-sm);overflow:hidden;margin-bottom:14px;}
+.card-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:14px 16px;border-bottom:1px solid var(--border);}
+.card-header h3{font-size:.9rem;font-weight:600;}
+.card-body{padding:16px;}
+
+/* ── STATS GRID ─────────────────────────────────── */
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:14px 16px;box-shadow:var(--shadow-sm);}
+.stat-card .s-label{font-size:.68rem;color:var(--text3);text-transform:uppercase;letter-spacing:.05em;font-weight:600;margin-bottom:5px;}
+.stat-card .s-value{font-size:1.8rem;font-weight:700;font-family:var(--mono);color:var(--primary);line-height:1;}
+.stat-card .s-sub{font-size:.68rem;color:var(--muted);margin-top:4px;}
+.stat-status{grid-column:1/-1;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:12px 16px;box-shadow:var(--shadow-sm);display:flex;align-items:center;gap:10px;}
+.progress-bar{height:5px;background:var(--surface3);border-radius:3px;margin-top:7px;overflow:hidden;}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--primary),#818cf8);border-radius:3px;transition:width .5s;}
+
+/* ── BUTTONS ────────────────────────────────────── */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 16px;border-radius:var(--r-md);font-family:var(--font);font-size:.85rem;font-weight:600;cursor:pointer;border:none;transition:all .15s;white-space:nowrap;}
+.btn-full{width:100%;}
+.btn-primary{background:var(--primary);color:#fff;} .btn-primary:active{background:var(--primary-dark);}
+.btn-success{background:var(--success);color:#fff;}
+.btn-danger{background:var(--danger);color:#fff;}
+.btn-ghost{background:transparent;color:var(--text2);border:1.5px solid var(--border);}
+.btn-ghost:active{background:var(--surface2);}
+.btn-light{background:var(--primary-light);color:var(--primary);border:1px solid #c7d2fe;}
+.btn-sm{padding:6px 12px;font-size:.78rem;}
+.btn-xs{padding:4px 8px;font-size:.72rem;}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;}
+
+/* ── FORMS ──────────────────────────────────────── */
+.form-group{display:flex;flex-direction:column;gap:5px;margin-bottom:12px;}
+.form-group label{font-size:.8rem;font-weight:600;color:var(--text2);}
+.form-group input,.form-group select,.form-group textarea{
+  background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r-md);
+  padding:10px 12px;color:var(--text);font-family:var(--font);font-size:.9rem;outline:none;
+  transition:border-color .2s,box-shadow .2s;
+  width:100%;min-width:0;box-sizing:border-box;
+}
+.form-group input[type="datetime-local"]{font-size:.82rem;padding:10px 8px;}
+.form-group input:focus,.form-group select:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-light);background:#fff;}
+/* แสดงเป็น 1 คอลัมน์บนมือถือ, 2 คอลัมน์เมื่อหน้าจอกว้างพอ */
+.form-2col{display:grid;grid-template-columns:1fr;gap:0;}
+@media(min-width:480px){.form-2col{grid-template-columns:1fr 1fr;gap:10px;}}
+
+/* ── TABS ───────────────────────────────────────── */
+.tabs{display:flex;border-bottom:2px solid var(--border);margin-bottom:14px;overflow-x:auto;gap:0;}
+.tab{padding:9px 14px;font-size:.8rem;font-weight:600;color:var(--text3);cursor:pointer;white-space:nowrap;border-bottom:2.5px solid transparent;margin-bottom:-2px;transition:all .15s;}
+.tab.active{color:var(--primary);border-bottom-color:var(--primary);}
+/* BUG-12 FIX: tab-content hidden by default, shown only when active */
+.tab-content{display:none;}
+.tab-content.active{display:block;}
+
+/* ── TABLE ──────────────────────────────────────── */
+.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;}
+table{width:100%;border-collapse:collapse;}
+thead tr{background:var(--surface3);}
+th{text-align:left;padding:10px 12px;font-size:.7rem;letter-spacing:.06em;text-transform:uppercase;color:var(--text3);font-weight:700;white-space:nowrap;border-bottom:2px solid var(--border);}
+td{padding:11px 12px;border-bottom:1px solid var(--border);vertical-align:middle;font-size:.82rem;color:var(--text2);}
+tr:last-child td{border-bottom:none;}
+.chip{display:inline-block;background:var(--primary-light);color:var(--primary);padding:2px 8px;border-radius:5px;font-family:var(--mono);font-size:.7rem;font-weight:600;}
+.badge{display:inline-flex;align-items:center;gap:3px;padding:3px 9px;border-radius:99px;font-size:.7rem;font-weight:600;}
+.badge.yes{background:var(--success-light);color:var(--success);}
+.badge.no{background:var(--surface3);color:var(--muted);}
+
+/* ── TOGGLE ─────────────────────────────────────── */
+.toggle-row{display:flex;align-items:center;justify-content:space-between;padding:13px 0;border-bottom:1px solid var(--border);}
+.toggle-row:last-child{border-bottom:none;}
+.toggle-info .tw-title{font-size:.88rem;font-weight:600;}
+.toggle-info .tw-desc{font-size:.75rem;color:var(--text3);margin-top:1px;}
+.toggle{position:relative;width:44px;height:24px;flex-shrink:0;}
+.toggle input{opacity:0;width:0;height:0;}
+.toggle-slider{position:absolute;inset:0;background:var(--border2);border-radius:99px;cursor:pointer;transition:.25s;}
+.toggle-slider::before{content:'';position:absolute;width:18px;height:18px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.25s;box-shadow:0 1px 3px rgba(0,0,0,.2);}
+.toggle input:checked+.toggle-slider{background:var(--primary);}
+.toggle input:checked+.toggle-slider::before{transform:translateX(20px);}
+
+/* ── MAP ─────────────────────────────────────────── */
+#mapContainer{height:320px;width:100%;position:relative;}
+.map-legend{padding:10px 14px;font-size:.75rem;color:var(--text3);border-top:1px solid var(--border);display:flex;flex-wrap:wrap;gap:10px;}
+.map-legend-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;}
+.radius-slider{width:100%;accent-color:var(--primary);}
+
+/* ── ZONE CARD ──────────────────────────────────── */
+.zone-card{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--border);}
+.zone-card:last-child{border-bottom:none;}
+.zone-dot{width:12px;height:12px;border-radius:50%;flex-shrink:0;}
+.zone-info{flex:1;min-width:0;}
+.zone-name{font-size:.88rem;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.zone-meta{font-size:.72rem;color:var(--text3);margin-top:2px;}
+.zone-actions{display:flex;gap:6px;flex-shrink:0;}
+
+/* ── DROPZONE ───────────────────────────────────── */
+.dropzone{
+  border:2px dashed var(--border2);border-radius:var(--r-lg);
+  padding:28px 20px;text-align:center;cursor:pointer;
+  transition:all .2s;color:var(--text3);font-size:.85rem;
+}
+.dropzone:active,.dropzone.dragover{border-color:var(--primary);background:var(--primary-light);}
+.dz-icon{font-size:2rem;display:block;margin-bottom:8px;}
+
+/* ── PREVIEW TABLE ──────────────────────────────── */
+.preview-wrap{overflow-x:auto;max-height:200px;border:1px solid var(--border);border-radius:var(--r-md);margin-top:8px;}
+.preview-wrap table{width:auto;}
+.preview-wrap th,.preview-wrap td{padding:7px 10px;font-size:.72rem;white-space:nowrap;}
+
+/* ── PROGRESS BAR (import) ──────────────────────── */
+#importProgress{background:var(--surface2);border-radius:var(--r-md);padding:12px;margin-top:10px;display:none;}
+#importProgressBar{height:7px;background:var(--primary);border-radius:4px;width:0;transition:width .3s;}
+
+/* ── MODAL ──────────────────────────────────────── */
+.overlay{
+  position:fixed;inset:0;background:rgba(15,23,42,.55);
+  display:none;align-items:flex-end;justify-content:center;z-index:500;
+  backdrop-filter:blur(2px);
+}
+.overlay.show{display:flex;}
+.modal{
+  background:var(--surface);border-radius:var(--r-xl) var(--r-xl) 0 0;
+  width:100%;max-width:480px;max-height:85vh;overflow-y:auto;
+  padding:24px 20px;animation:slideUp .25s ease;
+}
+@keyframes slideUp{from{transform:translateY(60px);opacity:0}to{transform:translateY(0);opacity:1}}
+.modal-handle{width:40px;height:4px;background:var(--border2);border-radius:2px;margin:0 auto 18px;}
+.modal h2{font-size:1.05rem;font-weight:700;margin-bottom:16px;}
+
+/* ── TOAST ──────────────────────────────────────── */
+#toastBox{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:999;display:flex;flex-direction:column;gap:8px;pointer-events:none;min-width:240px;max-width:90vw;}
+.toast{background:#1e293b;color:#fff;padding:10px 18px;border-radius:var(--r-md);font-size:.82rem;font-weight:500;opacity:0;transform:translateY(-12px);transition:all .25s;text-align:center;}
+.toast.show{opacity:1;transform:translateY(0);}
+.toast.success{background:#15803d;}.toast.error{background:#dc2626;}.toast.info{background:var(--primary);}
+
+/* ── GEO BADGE ──────────────────────────────────── */
+.geo-badge{display:inline-flex;align-items:center;gap:5px;padding:5px 12px;border-radius:99px;font-size:.75rem;font-weight:600;}
+.geo-badge.on{background:var(--success-light);color:var(--success);}
+.geo-badge.off{background:var(--surface3);color:var(--muted);}
+
+/* ── EMPTY / LOADING ────────────────────────────── */
+.empty-state{padding:32px;text-align:center;color:var(--muted);}
+.empty-icon{font-size:2.2rem;display:block;margin-bottom:8px;}
+.loading-row td{padding:20px;text-align:center;color:var(--muted);font-size:.85rem;}
+
+/* ── RESULT BAR ─────────────────────────────────── */
+.result-bar-wrap{display:flex;align-items:center;gap:8px;min-width:100px;}
+.result-bar{flex:1;height:6px;background:var(--surface3);border-radius:3px;overflow:hidden;}
+.result-bar-fill{height:100%;background:linear-gradient(90deg,var(--primary),#818cf8);border-radius:3px;}
+
+/* ── DANGER ZONE ────────────────────────────────── */
+.danger-zone{border:1.5px solid var(--danger-light);border-radius:var(--r-lg);padding:16px;background:#fff5f5;}
+.danger-zone h4{color:var(--danger);font-size:.88rem;margin-bottom:6px;}
+.danger-zone p{font-size:.78rem;color:var(--text3);margin-bottom:10px;}
+
+/* ── EXPORT GRID ────────────────────────────────── */
+
+/* ── API CONFIG ─────────────────────────────────── */
+.api-status-row{display:flex;align-items:center;gap:8px;padding:10px 14px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--r-md);margin-bottom:8px;font-size:.82rem;flex-wrap:wrap;}
+.api-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;}
+.api-dot.connected{background:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.2);}
+.api-dot.disconnected{background:#f43f5e;box-shadow:0 0 0 3px rgba(244,63,94,.2);}
+.api-dot.testing{background:#f59e0b;box-shadow:0 0 0 3px rgba(245,158,11,.2);animation:pulse2 1s infinite;}
+@keyframes pulse2{0%,100%{opacity:1}50%{opacity:.4}}
+.api-label{font-weight:600;color:var(--text2);}
+.api-status-row code{font-family:var(--mono);font-size:.78rem;background:var(--surface3);padding:2px 7px;border-radius:5px;color:var(--primary);word-break:break-all;}
+.cfg-input-row{display:flex;gap:6px;align-items:stretch;}
+.cfg-input-row input{flex:1;min-width:0;}
+.cfg-input-row .cfg-eye{flex-shrink:0;padding:0 11px;border-radius:var(--r-md);border:1.5px solid var(--border);background:var(--surface2);cursor:pointer;font-size:1rem;transition:.15s;line-height:1;}
+.cfg-input-row .cfg-eye:active{background:var(--primary-light);}
+.cfg-section-title{font-size:.73rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--text3);margin:14px 0 6px;display:flex;align-items:center;gap:6px;}
+.cfg-section-title::after{content:'';flex:1;height:1px;background:var(--border);}
+</style>
+</head>
+<body>
+<div id="toastBox"></div>
+
+<!-- LOGIN -->
+<div id="loginScreen">
+  <div class="login-box">
+    <div class="login-logo">🗳️</div>
+    <div class="login-badge">ADMIN</div>
+    <h1>ระบบจัดการการเลือกตั้ง</h1>
+    <p class="sub">กรอกรหัสผ่านเพื่อเข้าสู่ระบบ</p>
+    <div class="pw-input-wrap">
+      <input type="password" id="pwInput" placeholder="รหัสผ่าน" maxlength="20"
+        autocomplete="current-password" autocorrect="off" autocapitalize="off" spellcheck="false"
+        onkeydown="if(event.key==='Enter')doLoginPw()">
+      <button class="pw-eye" type="button" onclick="togglePwVisible()" id="pwEyeBtn" title="แสดง/ซ่อนรหัสผ่าน">👁</button>
+    </div>
+    <button class="btn btn-primary btn-full" onclick="doLoginPw()" id="loginBtn"
+      style="font-size:1rem;padding:12px;border-radius:var(--r-md);margin-bottom:8px;">
+      🔓 เข้าสู่ระบบ
+    </button>
+    <div id="loginError"></div>
+    <div class="lockout-bar" id="lockoutBar"><div class="lockout-fill" id="lockoutFill" style="width:100%"></div></div>
+    <p style="font-size:.7rem;color:var(--muted);margin-top:14px">🔒 สำหรับผู้ดูแลระบบเท่านั้น</p>
+  </div>
+</div>
+
+<!-- APP (Desktop Layout) -->
+<div id="app">
+<div class="desk-layout">
+
+  <!-- Topbar -->
+  <header class="desk-topbar">
+    <div class="desk-topbar-logo">🗳️</div>
+    <div style="flex:1">
+      <div class="desk-topbar-title">ระบบจัดการการเลือกตั้ง 2569</div>
+      <div class="desk-topbar-sub">Admin Panel · คณะกรรมการสวัสดิการ</div>
+    </div>
+    <div class="desk-topbar-actions">
+      <button class="desk-topbar-btn" onclick="loadDashboard()">🔄 รีเฟรช</button>
+      <button class="desk-topbar-btn" onclick="logout()">🚪 ออก</button>
+    </div>
+  </header>
+
+  <!-- Left Sidebar Nav -->
+  <nav class="side-nav">
+    <div class="side-nav-section">เมนูหลัก</div>
+    <button class="side-nav-item active" id="nav-dashboard" onclick="showPage('dashboard',this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>ภาพรวม
+    </button>
+    <button class="side-nav-item" id="nav-voters" onclick="showPage('voters',this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>พนักงาน
+    </button>
+    <button class="side-nav-item" id="nav-candidates" onclick="showPage('candidates',this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>ผู้สมัคร
+    </button>
+    <button class="side-nav-item" id="nav-results" onclick="showPage('results',this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>ผลคะแนน
+    </button>
+    <div class="side-nav-sep"></div>
+    <div class="side-nav-section">ขั้นสูง</div>
+    <button class="side-nav-item" id="nav-zones" onclick="showPage('zones',this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="10" r="3"/><path d="M12 2a8 8 0 0 1 8 8c0 5.25-8 13-8 13S4 15.25 4 10a8 8 0 0 1 8-8z"/></svg>พื้นที่เลือกตั้ง
+    </button>
+    <button class="side-nav-item" id="nav-settings" onclick="showPage('settings',this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>ตั้งค่า
+    </button>
+  </nav>
+
+  <!-- Page Content wrapper -->
+  <div class="page-wrap">
+
+  <!-- Pages -->
+  <div class="page active" id="page-dashboard">
+    <div class="page-header">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <h1>📊 ภาพรวม</h1>
+        <button class="btn btn-ghost btn-sm" onclick="loadDashboard()">🔄 รีเฟรช</button>
+      </div>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-card"><div class="s-label">พนักงานทั้งหมด</div><div class="s-value" id="statTotal">—</div></div>
+      <div class="stat-card"><div class="s-label">ใช้สิทธิ์แล้ว</div><div class="s-value" style="color:var(--success)" id="statVoted">—</div></div>
+      <div class="stat-card"><div class="s-label">ยังไม่ใช้สิทธิ์</div><div class="s-value" id="statRemain">—</div></div>
+      <div class="stat-card">
+        <div class="s-label">% ผู้มาใช้สิทธิ์</div>
+        <div class="s-value" id="statPct">—</div>
+        <div class="progress-bar"><div class="progress-fill" id="pctBar" style="width:0%"></div></div>
+      </div>
+      <div class="stat-card"><div class="s-label">ผู้สมัคร</div><div class="s-value" id="statCand">—</div></div>
+      <div class="stat-card"><div class="s-label">คะแนนรวม</div><div class="s-value" style="color:var(--success)" id="statTotalVotes">—</div></div>
+      <div class="stat-status"><div style="flex:1"><div style="font-size:.8rem;font-weight:600;color:var(--text3)">สถานะระบบ</div><div id="statStatus" style="margin-top:4px">—</div></div></div>
+    </div>
+    <div class="card">
+      <div class="card-header"><h3>ผู้มาใช้สิทธิ์ล่าสุด</h3></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>รหัส</th><th>ชื่อ</th><th>แผนก</th><th>เวลา</th></tr></thead>
+          <tbody id="recentBody"><tr class="loading-row"><td colspan="4">กำลังโหลด...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- VOTERS -->
+  <div class="page" id="page-voters">
+    <div class="page-header">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <h1>👥 พนักงาน</h1>
+        <button class="btn btn-ghost btn-sm" onclick="loadVoters()">🔄</button>
+      </div>
+    </div>
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('voters','list',this)">รายชื่อ</div>
+      <div class="tab" onclick="switchTab('voters','import',this)">Import Excel</div>
+      <div class="tab" onclick="switchTab('voters','add',this)">เพิ่มทีละคน</div>
+    </div>
+    <div class="tab-content active" id="voters-list">
+      <div class="card">
+        <div class="card-header">
+          <h3 id="votersCount">รายชื่อพนักงาน</h3>
+          <button class="btn btn-danger btn-sm" onclick="confirmClearVoters()" title="ลบรายชื่อพนักงานทั้งหมด">
+            🗑️ ลบทั้งหมด
+          </button>
+        </div>
+        <div class="card-body" style="padding-bottom:0">
+          <input type="text" id="voterSearch" style="width:100%;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r-md);padding:9px 12px;font-size:.85rem;outline:none;margin-bottom:12px" placeholder="🔍 ค้นหารหัส / ชื่อ / แผนก" oninput="filterVoters()">
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>รหัส</th><th>ชื่อ-สกุล</th><th>แผนก</th><th>สถานะ</th><th></th></tr></thead>
+            <tbody id="votersBody"><tr class="loading-row"><td colspan="5">กำลังโหลด...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="tab-content" id="voters-import">
+      <div class="card card-body" style="margin-bottom:12px;font-size:.8rem;color:var(--text3)">
+        คอลัมน์ที่ต้องการ: <strong>emp_id, first_name_th, last_name_th, department</strong>
+        <button class="btn btn-ghost btn-sm" onclick="downloadVoterTemplate()" style="margin-top:10px;width:100%">⬇ ดาวน์โหลด Template</button>
+      </div>
+      <div class="card card-body">
+        <div class="dropzone" id="dropVoters" onclick="document.getElementById('fileInput').click()" ondrop="handleDrop(event,'voters')" ondragover="dragOver(event)" ondragleave="dragLeave(event)">
+          <span class="dz-icon">📂</span>
+          <p>แตะเพื่อเลือก <strong>ไฟล์ Excel</strong></p>
+        </div>
+        <input type="file" id="fileInput" accept=".xlsx,.xls" style="display:none" onchange="readFile(this.files[0],'voters')">
+        <div id="votersPreview"></div>
+        <div id="importVotersActions" style="display:none" class="btn-row">
+          <button class="btn btn-primary btn-full" onclick="importVoters(false)">Import ใหม่</button>
+          <button class="btn btn-light btn-full" onclick="importVoters(true)">Upsert (อัปเดตถ้ามีอยู่)</button>
+        </div>
+        <div id="importProgress"><div style="font-size:.8rem;color:var(--text3);margin-bottom:6px" id="importProgressText">กำลัง import...</div><div style="background:var(--surface3);border-radius:3px;height:7px"><div id="importProgressBar" style="height:100%;background:var(--primary);border-radius:3px;width:0;transition:width .3s"></div></div></div>
+      </div>
+    </div>
+    <div class="tab-content" id="voters-add">
+      <div class="card card-body">
+        <div class="form-2col">
+          <div class="form-group"><label>รหัสพนักงาน *</label><input id="v_id" placeholder="EMP0001" style="text-transform:uppercase"></div>
+          <div class="form-group"><label>แผนก</label><input id="v_dept"></div>
+        </div>
+        <div class="form-2col">
+          <div class="form-group"><label>ชื่อ *</label><input id="v_fn"></div>
+          <div class="form-group"><label>นามสกุล *</label><input id="v_ln"></div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary btn-full" onclick="addVoter()">➕ เพิ่มพนักงาน</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CANDIDATES -->
+  <div class="page" id="page-candidates">
+    <div class="page-header"><h1>🧑‍💼 ผู้สมัคร</h1></div>
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('candidates','list',this)">รายชื่อ</div>
+      <div class="tab" onclick="switchTab('candidates','import',this)">Import Excel</div>
+      <div class="tab" onclick="switchTab('candidates','add',this)">เพิ่มทีละคน</div>
+    </div>
+    <div class="tab-content active" id="candidates-list">
+      <div class="card">
+        <div class="card-header">
+          <h3 id="candsCount">ผู้สมัครทั้งหมด</h3>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>เบอร์</th><th>ชื่อ-สกุล</th><th>แผนก</th><th></th></tr></thead>
+            <tbody id="candsBody"><tr class="loading-row"><td colspan="4">กำลังโหลด...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="tab-content" id="candidates-import">
+      <div class="card card-body" style="margin-bottom:12px;font-size:.8rem;color:var(--text3)">
+        คอลัมน์: <strong>number_order, first_name_th, last_name_th, department, photo_url</strong>
+        <button class="btn btn-ghost btn-sm" onclick="downloadCandTemplate()" style="margin-top:10px;width:100%">⬇ ดาวน์โหลด Template</button>
+      </div>
+      <div class="card card-body">
+        <div class="dropzone" id="dropCand" onclick="document.getElementById('fileInputCand').click()" ondrop="handleDrop(event,'candidates')" ondragover="dragOver(event)" ondragleave="dragLeave(event)">
+          <span class="dz-icon">📂</span><p>แตะเพื่อเลือก <strong>ไฟล์ Excel</strong></p>
+        </div>
+        <input type="file" id="fileInputCand" accept=".xlsx,.xls" style="display:none" onchange="readFile(this.files[0],'candidates')">
+        <div id="candidatesPreview"></div>
+        <div id="importCandActions" style="display:none" class="btn-row">
+          <button class="btn btn-primary btn-full" onclick="importCandidates()">Import ผู้สมัคร</button>
+          <button class="btn btn-ghost btn-full" onclick="clearImport('candidates')">ยกเลิก</button>
+        </div>
+      </div>
+    </div>
+    <div class="tab-content" id="candidates-add">
+      <div class="card card-body">
+        <div class="form-2col">
+          <div class="form-group"><label>เบอร์ที่ *</label><input id="c_num" type="number" min="1"></div>
+          <div class="form-group"><label>แผนก</label><input id="c_dept"></div>
+        </div>
+        <div class="form-2col">
+          <div class="form-group"><label>ชื่อ *</label><input id="c_fn_th"></div>
+          <div class="form-group"><label>นามสกุล *</label><input id="c_ln_th"></div>
+        </div>
+        <div class="form-group">
+          <label>รูปภาพผู้สมัคร</label>
+          <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px">
+            <button type="button" class="btn btn-light btn-sm" onclick="document.getElementById('c_photo_file').click()">📁 อัพโหลดรูป</button>
+            <span style="font-size:.75rem;color:var(--text3)">PNG / JPEG / GIF</span>
+          </div>
+          <input type="file" id="c_photo_file" accept="image/png,image/jpeg,image/webp,image/gif" style="display:none" onchange="handleCandPhotoUpload(this,'c_photo','c_photo_preview')">
+          <input id="c_photo" placeholder="หรือวาง URL รูปภาพ https://..." oninput="updateCandPreview('c_photo','c_photo_preview')">
+          <input type="hidden" id="c_photo_storage_path">
+          <div id="c_photo_preview" style="margin-top:8px;display:none">
+            <img id="c_photo_img" src="" style="width:80px;height:80px;object-fit:cover;border-radius:10px;border:2px solid var(--border);box-shadow:var(--shadow-sm)">
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary btn-full" onclick="addCandidate()">➕ เพิ่มผู้สมัคร</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RESULTS -->
+  <div class="page" id="page-results">
+    <div class="page-header">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <h1>📈 ผลคะแนน</h1>
+        <button class="btn btn-ghost btn-sm" onclick="loadResults()">🔄</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>เบอร์</th><th>ชื่อ-สกุล</th><th>คะแนน</th><th>%</th></tr></thead>
+          <tbody id="resultsBody"><tr class="loading-row"><td colspan="5">กำลังโหลด...</td></tr></tbody>
+        </table>
+      </div>
+      <div style="padding:10px 14px;border-top:1px solid var(--border);font-size:.78rem;color:var(--text3)" id="noVoteCount"></div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px">
+      <button class="btn btn-ghost btn-full" onclick="exportResults()">📊 Export ผลคะแนน</button>
+      <button class="btn btn-ghost btn-full" onclick="exportAll()">📁 Export ทั้งหมด</button>
+    </div>
+  </div>
+
+  <!-- ZONES -->
+  <div class="page" id="page-zones">
+    <div class="page-header"><h1>📍 พื้นที่เลือกตั้ง</h1></div>
+
+    <div class="card card-body" style="margin-bottom:12px">
+      <div class="toggle-row" style="padding:0;border:none">
+        <div class="toggle-info">
+          <div class="tw-title">🛡️ ตรวจสอบพื้นที่ก่อนโหวต</div>
+          <div class="tw-desc">ผู้โหวตต้องอยู่ในรัศมีที่กำหนด</div>
+        </div>
+        <label class="toggle"><input type="checkbox" id="t_geoEnabled" onchange="saveGeoToggle()"><span class="toggle-slider"></span></label>
+      </div>
+      <div id="geoStatusBadge" style="margin-top:10px"></div>
+    </div>
+
+    <!-- Map card — Google Satellite -->
+    <div class="card" style="margin-bottom:12px">
+      <div class="card-header">
+        <h3>🛰️ แผนที่ดาวเทียม</h3>
+        <button class="btn btn-light btn-sm" onclick="locateMe()">📡 ตำแหน่งฉัน</button>
+      </div>
+      <div id="mapContainer"></div>
+      <div class="map-legend" id="mapLegend"><span style="color:var(--muted)">กำลังโหลดแผนที่...</span></div>
+    </div>
+
+    <!-- Add zone form -->
+    <div class="card card-body" style="margin-bottom:12px">
+      <h3 style="font-size:.9rem;font-weight:700;margin-bottom:12px">➕ เพิ่มจุดเลือกตั้ง</h3>
+      <div class="form-group"><label>ชื่อจุด</label><input id="z_name" placeholder="เช่น อาคาร A ชั้น 2"></div>
+      <div class="form-2col">
+        <div class="form-group"><label>Latitude</label><input id="z_lat" type="number" step="0.0000001" placeholder="13.7563"></div>
+        <div class="form-group"><label>Longitude</label><input id="z_lng" type="number" step="0.0000001" placeholder="100.5018"></div>
+      </div>
+      <div class="form-group">
+        <label>รัศมี: <strong id="radiusVal">100</strong> เมตร</label>
+        <input type="range" id="z_radius" class="radius-slider" min="5" max="1000" value="100" oninput="document.getElementById('radiusVal').textContent=this.value;updatePreviewCircle()">
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary btn-full" onclick="addZone()">📍 เพิ่มจุด</button>
+      </div>
+      <p style="font-size:.73rem;color:var(--muted);margin-top:8px">💡 แตะบนแผนที่เพื่อเลือกพิกัดอัตโนมัติ</p>
+    </div>
+
+    <!-- Zone list -->
+    <div class="card" id="zoneListCard" style="overflow:visible">
+      <div class="card-header"><h3>รายการจุดเลือกตั้ง</h3><button class="btn btn-ghost btn-sm" onclick="loadZones()">🔄</button></div>
+      <div id="zoneList"><div class="empty-state"><span class="empty-icon">📍</span><p>ยังไม่มีจุดเลือกตั้ง</p></div></div>
+    </div>
+
+    <!-- QR CODE CHECK-IN GENERATOR -->
+    <div class="card card-body" style="margin-bottom:12px">
+      <h3 style="font-size:.9rem;font-weight:700;margin-bottom:4px">📱 QR Code Check-in (Geofencing)</h3>
+      <p style="font-size:.75rem;color:var(--text3);margin-bottom:12px">สร้าง QR Code สำหรับพนักงานสแกนเพื่อตรวจสอบว่าอยู่ในพื้นที่เขตเลือกตั้งหรือไม่ก่อนเข้าคูหา</p>
+      <div class="form-group">
+        <label>เลือกจุดเลือกตั้ง (สำหรับระบุใน QR)</label>
+        <select id="qr_zone_select" style="background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r-md);padding:10px 12px;color:var(--text);font-family:var(--font);font-size:.9rem;outline:none">
+          <option value="">— ทุกจุดเลือกตั้ง (ตรวจสอบทุก Zone) —</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>ข้อความบน QR (ไม่บังคับ)</label>
+        <input id="qr_label" placeholder="เช่น อาคาร A — ห้องประชุม 3" value="เขตเลือกตั้งคณะกรรมการสวัสดิการ 2569">
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary btn-full" onclick="generateQRCode()">🔲 สร้าง QR Code</button>
+      </div>
+
+      <!-- QR Preview -->
+      <div id="qrPreviewBox" style="display:none;margin-top:20px">
+        <!-- ── QR CARD ── -->
+        <div id="qrCard" style="
+          background:#fff;
+          border-radius:20px;
+          border:1.5px solid #e2e8f0;
+          box-shadow:0 8px 32px rgba(37,99,235,.12);
+          overflow:hidden;
+          max-width:320px;
+          margin:0 auto;
+        ">
+          <!-- Blue header bar -->
+          <div style="
+            background:linear-gradient(135deg,#1d4ed8,#2563eb,#0284c7);
+            padding:18px 20px 14px;
+            text-align:center;
+            position:relative;
+            overflow:hidden;
+          ">
+            <!-- dot pattern overlay -->
+            <div style="position:absolute;inset:0;opacity:.07;background-image:radial-gradient(#fff 1px,transparent 1px);background-size:12px 12px"></div>
+            <div id="qrLabelDisplay" style="
+              font-size:1rem;font-weight:800;color:#fff;
+              letter-spacing:.01em;line-height:1.3;
+              position:relative;text-shadow:0 2px 8px rgba(0,0,0,.2);
+            "></div>
+            <div style="font-size:.7rem;color:rgba(255,255,255,.65);margin-top:4px;position:relative;font-weight:500">ระบบลงคะแนนเสียงอิเล็กทรอนิกส์</div>
+          </div>
+          <!-- QR area -->
+          <div style="padding:22px 24px 16px;text-align:center;background:#fff">
+            <div style="
+              display:inline-flex;align-items:center;justify-content:center;
+              background:#fff;border-radius:16px;
+              border:3px solid #e2e8f0;
+              padding:14px;
+              box-shadow:0 2px 12px rgba(0,0,0,.06);
+            ">
+              <canvas id="qrCanvas" style="display:block;border-radius:4px"></canvas>
+            </div>
+            <div style="
+              margin-top:14px;
+              font-size:.72rem;color:#64748b;
+              display:flex;align-items:center;justify-content:center;gap:6px;
+              font-weight:600;letter-spacing:.03em;text-transform:uppercase;
+            ">
+              <span style="display:inline-block;width:24px;height:1.5px;background:#cbd5e1"></span>
+              สแกนเพื่อเข้าสู่การลงคะแนน
+              <span style="display:inline-block;width:24px;height:1.5px;background:#cbd5e1"></span>
+            </div>
+          </div>
+          <!-- Footer strip -->
+          <div style="
+            background:#f8fafc;border-top:1px solid #e2e8f0;
+            padding:10px 20px;display:flex;align-items:center;justify-content:space-between;
+          ">
+            <span style="font-size:.65rem;color:#94a3b8;font-weight:600;letter-spacing:.05em">ELECTION 2569</span>
+            <span style="font-size:.65rem;color:#94a3b8">🗳️ คณะกรรมการสวัสดิการ</span>
+          </div>
+        </div>
+        <!-- Action buttons -->
+        <div style="display:flex;gap:10px;justify-content:center;margin-top:14px">
+          <button class="btn btn-success" onclick="downloadQRJpeg()">⬇️ ดาวน์โหลด JPEG</button>
+          <button class="btn btn-ghost" onclick="printQR()">🖨️ พิมพ์</button>
+        </div>
+        <p style="font-size:.7rem;color:var(--muted);margin-top:8px;text-align:center">📌 นำ QR Code ไปติดที่จุดเลือกตั้ง / แจกพนักงาน</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETTINGS -->
+  <div class="page" id="page-settings">
+    <div class="page-header"><h1>⚙️ ตั้งค่า</h1></div>
+
+    <!-- hidden: keep JS working, card removed -->
+    <div style="display:none">
+      <div id="api_status_sb"></div>
+      <div id="api_status_maps"></div>
+      <input id="cfg_sb_url" type="url">
+      <input id="cfg_sb_key" type="password">
+      <input id="cfg_maps_key" type="password">
+    </div>
+
+    <!-- Election info -->
+    <div class="card card-body" style="margin-bottom:12px">
+      <h3 style="font-size:.9rem;font-weight:700;margin-bottom:12px">📋 ข้อมูลการเลือกตั้ง</h3>
+      <div class="form-group"><label>ชื่อการเลือกตั้ง</label><input id="s_name"></div>
+      <div class="form-group"><label>สิทธิ์โหวตสูงสุด (คน)</label><input id="s_maxvotes" type="number" min="1" max="20"></div>
+      <div class="form-2col">
+        <div class="form-group"><label>วันที่-เวลาเริ่ม</label><input id="s_start" type="datetime-local"></div>
+        <div class="form-group"><label>วันที่-เวลาสิ้นสุด</label><input id="s_end" type="datetime-local"></div>
+      </div>
+      <button class="btn btn-primary btn-full" onclick="saveSettings()">💾 บันทึก</button>
+    </div>
+
+    <!-- System toggles -->
+    <div class="card card-body" style="margin-bottom:12px">
+      <h3 style="font-size:.9rem;font-weight:700;margin-bottom:8px">🎛️ การทำงานระบบ</h3>
+      <div class="toggle-row"><div class="toggle-info"><div class="tw-title">เปิดรับการลงคะแนน</div><div class="tw-desc">หน้า lobby/vote รับ input เมื่อเปิด</div></div><label class="toggle"><input type="checkbox" id="t_isopen"><span class="toggle-slider"></span></label></div>
+      <div class="toggle-row"><div class="toggle-info"><div class="tw-title">แสดงผล Real-time</div><div class="tw-desc">Dashboard แสดงผลแบบ live</div></div><label class="toggle"><input type="checkbox" id="t_realtime"><span class="toggle-slider"></span></label></div>
+      <button class="btn btn-primary btn-full" style="margin-top:14px" onclick="saveToggles()">💾 บันทึก</button>
+    </div>
+
+    <!-- Change PIN -->
+    <div class="card card-body" style="margin-bottom:12px">
+      <h3 style="font-size:.9rem;font-weight:700;margin-bottom:12px">🔐 เปลี่ยน PIN Admin</h3>
+      <div class="form-2col">
+        <div class="form-group"><label>PIN ใหม่ (6 หลัก)</label><input id="s_newpin" type="password" inputmode="numeric" maxlength="6" style="letter-spacing:.2em;text-align:center;font-family:var(--mono)" oninput="this.value=this.value.replace(/[^0-9]/g,'').substring(0,6)"></div>
+        <div class="form-group"><label>ยืนยัน PIN</label><input id="s_confirmpin" type="password" inputmode="numeric" maxlength="6" style="letter-spacing:.2em;text-align:center;font-family:var(--mono)" oninput="this.value=this.value.replace(/[^0-9]/g,'').substring(0,6)"></div>
+      </div>
+      <button class="btn btn-light btn-full" onclick="savePIN()">🔑 เปลี่ยน PIN</button>
+    </div>
+
+    <!-- Export -->
+    <div class="card card-body" style="margin-bottom:12px">
+      <h3 style="font-size:.9rem;font-weight:700;margin-bottom:10px">📥 Export ข้อมูล</h3>
+      <p style="font-size:.78rem;color:var(--text3);margin-bottom:12px">ดาวน์โหลด Excel รวมทุก sheet: พนักงาน, ผู้สมัคร, ผลคะแนน</p>
+      <button class="btn btn-primary btn-full" onclick="exportAll()">📁 Export ทั้งหมด (.xlsx)</button>
+    </div>
+
+    <!-- Reset / Danger Zone -->
+    <div class="danger-zone" style="margin-bottom:12px">
+      <h4>⚠️ รีเซ็ตผลการโหวต</h4>
+      <p>ล้างคะแนนทั้งหมด รีเซ็ตสถานะพนักงาน (ข้อมูลพนักงาน/ผู้สมัครยังอยู่)</p>
+      <button class="btn btn-danger btn-full btn-sm" onclick="confirmResetVotes()">🔄 รีเซ็ตผลการโหวต</button>
+    </div>
+    <div class="danger-zone" style="margin-bottom:12px;border-color:#fca5a5">
+      <h4>🗑️ รีเซ็ตข้อมูลทั้งหมด</h4>
+      <p>ลบ <strong>ทุกอย่าง</strong>: พนักงาน, ผู้สมัคร, คะแนน, พื้นที่ — ไม่สามารถกู้คืนได้</p>
+      <button class="btn btn-danger btn-full btn-sm" style="background:#7f1d1d" onclick="confirmFullReset()">💣 รีเซ็ตข้อมูลทั้งหมด</button>
+    </div>
+
+    <div style="padding:16px;text-align:center">
+      <button class="btn btn-ghost btn-sm" onclick="logout()">🚪 ออกจากระบบ</button>
+    </div>
+  </div>
+
+  </div><!-- /.page-wrap -->
+</div><!-- /.desk-layout -->
+</div><!-- /#app -->
+
+<!-- Modal: Edit Voter -->
+<div class="overlay" id="editVoterModal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <h2>✏️ แก้ไขข้อมูลพนักงาน</h2>
+    <input type="hidden" id="ev_id">
+    <div class="form-group"><label>รหัสพนักงาน</label><input id="ev_empid" readonly style="opacity:.6"></div>
+    <div class="form-2col">
+      <div class="form-group"><label>ชื่อ</label><input id="ev_fn"></div>
+      <div class="form-group"><label>นามสกุล</label><input id="ev_ln"></div>
+    </div>
+    <div class="form-group"><label>แผนก</label><input id="ev_dept"></div>
+    <div class="btn-row">
+      <button class="btn btn-primary btn-full" onclick="saveVoterEdit()">💾 บันทึก</button>
+      <button class="btn btn-ghost btn-full" onclick="closeModal('editVoterModal')">ยกเลิก</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Edit Candidate -->
+<div class="overlay" id="editCandModal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <h2>✏️ แก้ไขข้อมูลผู้สมัคร</h2>
+    <input type="hidden" id="ec_id">
+    <div class="form-2col">
+      <div class="form-group"><label>เบอร์</label><input id="ec_num" type="number"></div>
+      <div class="form-group"><label>แผนก</label><input id="ec_dept"></div>
+    </div>
+    <div class="form-2col">
+      <div class="form-group"><label>ชื่อ</label><input id="ec_fn"></div>
+      <div class="form-group"><label>นามสกุล</label><input id="ec_ln"></div>
+    </div>
+    <div class="form-group">
+      <label>รูปภาพผู้สมัคร</label>
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px">
+        <button type="button" class="btn btn-light btn-sm" onclick="document.getElementById('ec_photo_file').click()">📁 อัพโหลดรูป</button>
+        <span style="font-size:.75rem;color:var(--text3)">PNG / JPEG / GIF</span>
+      </div>
+      <input type="file" id="ec_photo_file" accept="image/png,image/jpeg,image/webp,image/gif" style="display:none" onchange="handleCandPhotoUpload(this,'ec_photo','ec_photo_preview')">
+      <input id="ec_photo" placeholder="หรือวาง URL รูปภาพ https://..." oninput="updateCandPreview('ec_photo','ec_photo_preview')">
+      <input type="hidden" id="ec_photo_storage_path">
+      <div id="ec_photo_preview" style="margin-top:8px;display:none">
+        <img id="ec_photo_img" src="" style="width:80px;height:80px;object-fit:cover;border-radius:10px;border:2px solid var(--border);box-shadow:var(--shadow-sm)">
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary btn-full" onclick="saveCandEdit()">💾 บันทึก</button>
+      <button class="btn btn-ghost btn-full" onclick="closeModal('editCandModal')">ยกเลิก</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Edit Zone -->
+<div class="overlay" id="editZoneModal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <h2>✏️ แก้ไขจุดเลือกตั้ง</h2>
+    <input type="hidden" id="ez_id">
+    <div class="form-group"><label>ชื่อจุด</label><input id="ez_name"></div>
+    <div class="form-2col">
+      <div class="form-group"><label>Latitude</label><input id="ez_lat" type="number" step="0.0000001"></div>
+      <div class="form-group"><label>Longitude</label><input id="ez_lng" type="number" step="0.0000001"></div>
+    </div>
+    <div class="form-group">
+      <label>รัศมี: <strong id="ezRadiusVal">100</strong> เมตร</label>
+      <input type="range" id="ez_radius" class="radius-slider" min="5" max="1000" value="100" oninput="document.getElementById('ezRadiusVal').textContent=this.value">
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary btn-full" onclick="saveZoneEdit()">💾 บันทึก</button>
+      <button class="btn btn-ghost btn-full" onclick="closeModal('editZoneModal')">ยกเลิก</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════════════
+//  CONFIG — โหลดจาก localStorage ก่อน, fallback ค่า default
+// ════════════════════════════════════════════════
+const CFG_KEY = 'election_api_config';
+function loadCfg(){
+  try{ return JSON.parse(localStorage.getItem(CFG_KEY)||'{}'); }catch{ return {}; }
+}
+function saveCfg(obj){
+  const cur=loadCfg();
+  localStorage.setItem(CFG_KEY, JSON.stringify({...cur,...obj}));
+}
+
+const _DEFAULT_SB  = 'https://bpnzstkbeltpxpyolczo.supabase.co';
+const _DEFAULT_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJwbnpzdGtiZWx0cHhweW9sY3pvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg2NDI1MTgsImV4cCI6MjA5NDIxODUxOH0.gaGgXws0ZGy5DWJ99jCu3drZH3_Owee0pBphmlFTonE';
+const _DEFAULT_GMAPS = 'AIzaSyCo-SnxDyrlxMKVeVz8yK4Cebjo4GHekX4';
+
+let SB        = loadCfg().sb_url   || _DEFAULT_SB;
+let KEY       = loadCfg().sb_key   || _DEFAULT_KEY;
+let GMAPS_KEY = loadCfg().maps_key || _DEFAULT_GMAPS;
+
+// ════════════════════════════════════════════════
+//  SUPABASE HELPERS
+// ════════════════════════════════════════════════
+const bH = (x={}) => ({'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'application/json',...x});
+
+// ── Retry wrapper สำหรับ high-load ──────────────────────────────────
+// retry สูงสุด 3 ครั้ง, exponential backoff 600ms / 1200ms / 2400ms
+async function _fetchRetry(url,opts={},retries=3,delay=600){
+  let lastErr;
+  for(let i=0;i<retries;i++){
+    try{
+      const ctrl=new AbortController();
+      const tid=setTimeout(()=>ctrl.abort(),(opts._timeout||20000));
+      const {_timeout,...rest}=opts;
+      const res=await fetch(url,{...rest,signal:ctrl.signal});
+      clearTimeout(tid);
+      return res;
+    }catch(e){
+      lastErr=e;
+      const isAbort=e.name==='AbortError';
+      if(isAbort||i===retries-1) throw lastErr;
+      await new Promise(r=>setTimeout(r,delay*Math.pow(2,i)));
+    }
+  }
+  throw lastErr;
+}
+
+async function sbGet(p){
+  const r=await _fetchRetry(SB+p,{headers:bH(),_timeout:20000});
+  if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.message||`HTTP ${r.status}`);}
+  return r.json();
+}
+async function sbGetAll(path,ps=1000){
+  let all=[],offset=0;
+  while(true){
+    const sep=path.includes('?')?'&':'?';
+    const r=await _fetchRetry(SB+path+sep+'limit='+ps+'&offset='+offset,{headers:bH({'Prefer':'count=exact'}),_timeout:30000});
+    if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.message||`HTTP ${r.status}`);}
+    const d=await r.json();
+    if(!Array.isArray(d)||!d.length)break;
+    all=all.concat(d);
+    if(d.length<ps)break;
+    offset+=ps;
+  }
+  return all;
+}
+async function sbPost(p,b,pref='return=representation'){return _fetchRetry(SB+p,{method:'POST',headers:bH({'Prefer':pref}),body:JSON.stringify(b)});}
+async function sbPatch(p,b){return _fetchRetry(SB+p,{method:'PATCH',headers:bH({'Prefer':'return=representation'}),body:JSON.stringify(b)});}
+async function sbDelete(p){return _fetchRetry(SB+p,{method:'DELETE',headers:bH()},2);}
+async function sbUpsert(p,b){return _fetchRetry(SB+p,{method:'POST',headers:bH({'Prefer':'return=representation,resolution=merge-duplicates'}),body:JSON.stringify(b)});}
+async function sbRpc(fn,b={}){
+  const res=await _fetchRetry(SB+'/rest/v1/rpc/'+fn,{method:'POST',headers:bH(),body:JSON.stringify(b),_timeout:25000});
+  if(res.status===204||res.headers.get('content-length')==='0')return null;
+  let data=null;
+  try{data=await res.json();}catch{return null;}
+  // Handle Supabase error format: {code, message, details, hint}
+  if(!res.ok){const msg=(data&&(data.message||data.details||data.hint))||'HTTP '+res.status;throw new Error(msg);}
+  if(data&&data.ok===false)throw new Error(data.message||'DB error: '+fn);
+  return data;
+}
+
+// ════════════════════════════════════════════════
+//  API CONFIG MANAGEMENT
+// ════════════════════════════════════════════════
+function loadApiConfigUI(){
+  const cfg=loadCfg();
+  // Supabase
+  document.getElementById('cfg_sb_url').value  = cfg.sb_url  || _DEFAULT_SB;
+  document.getElementById('cfg_sb_key').value  = cfg.sb_key  || _DEFAULT_KEY;
+  // Maps
+  document.getElementById('cfg_maps_key').value= cfg.maps_key|| _DEFAULT_GMAPS;
+  // แสดงสถานะ connection ที่ใช้งานอยู่
+  renderApiStatus();
+}
+
+function renderApiStatus(){
+  const sb_url = SB;
+  const proj   = sb_url.match(/https:\/\/([a-z0-9]+)\.supabase\.co/)?.[1] || '—';
+  document.getElementById('api_status_sb').innerHTML =
+    `<span class="api-dot connected"></span><span class="api-label">Supabase Project:</span> <code>${proj}</code>`;
+  document.getElementById('api_status_maps').innerHTML =
+    `<span class="api-dot ${GMAPS_KEY?'connected':'disconnected'}"></span><span class="api-label">Google Maps Key:</span> <code>${GMAPS_KEY ? GMAPS_KEY.slice(0,12)+'••••••••' : 'ไม่ได้ตั้งค่า'}</code>`;
+}
+
+async function testAndSaveApiConfig(){
+  const newUrl = document.getElementById('cfg_sb_url').value.trim().replace(/\/$/,'');
+  const newKey = document.getElementById('cfg_sb_key').value.trim();
+  const newMap = document.getElementById('cfg_maps_key').value.trim();
+
+  if(!newUrl||!newKey) return toast('กรุณากรอก URL และ API Key ของ Supabase','error');
+  if(!newUrl.startsWith('https://')) return toast('Supabase URL ต้องขึ้นต้นด้วย https://','error');
+
+  toast('กำลังทดสอบการเชื่อมต่อ...','info');
+  try{
+    const testH={'apikey':newKey,'Authorization':'Bearer '+newKey,'Content-Type':'application/json'};
+    const res = await fetch(newUrl+'/rest/v1/election_settings?id=eq.1&select=id',{headers:testH});
+    if(!res.ok){
+      const e=await res.json().catch(()=>({}));
+      toast('เชื่อมต่อไม่สำเร็จ: '+(e.message||`HTTP ${res.status}`),'error'); return;
+    }
+    // บันทึกค่าใหม่
+    saveCfg({sb_url:newUrl, sb_key:newKey, maps_key:newMap});
+    SB  = newUrl;
+    KEY = newKey;
+    if(newMap) GMAPS_KEY = newMap;
+    renderApiStatus();
+    toast('✅ บันทึกและเชื่อมต่อสำเร็จ! รีโหลดหน้าเพื่อใช้ Maps key ใหม่','success');
+    // ถ้า Maps key เปลี่ยน → รีเซ็ต map
+    if(newMap !== GMAPS_KEY){ gMap=null; document.getElementById('gmaps-script')?.remove(); }
+  }catch(e){
+    toast('เชื่อมต่อไม่สำเร็จ: '+e.message,'error');
+  }
+}
+
+function resetApiConfig(){
+  if(!confirm('รีเซ็ตกลับเป็นค่า default?'))return;
+  localStorage.removeItem(CFG_KEY);
+  SB        = _DEFAULT_SB;
+  KEY       = _DEFAULT_KEY;
+  GMAPS_KEY = _DEFAULT_GMAPS;
+  loadApiConfigUI();
+  toast('รีเซ็ตค่า API แล้ว','success');
+}
+
+function toggleApiKeyVisible(inputId, btn){
+  const el=document.getElementById(inputId);
+  if(el.type==='password'){el.type='text';btn.textContent='🙈';}
+  else{el.type='password';btn.textContent='👁';}
+}
+
+
+async function sha256(str){
+  const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+
+// ════════════════════════════════════════════════
+//  PASSWORD AUTH (แทน PIN keypad)
+// ════════════════════════════════════════════════
+const _rl={fails:0,lockedUntil:0};
+const RL_MAX=5,LOCKOUT_MS=30000;
+let _lockoutTimer=null;
+
+// SHA-256("091990") — รหัสผ่าน default
+const DEFAULT_PW_HASH='53c4d6d82370d00e13bb41bf0385aaca864f9fe22514132245bd3757892349d3';
+
+function togglePwVisible(){
+  const inp=document.getElementById('pwInput');
+  const btn=document.getElementById('pwEyeBtn');
+  if(inp.type==='password'){inp.type='text';btn.textContent='🙈';}
+  else{inp.type='password';btn.textContent='👁';}
+}
+
+async function doLoginPw(){
+  const errEl=document.getElementById('loginError');
+  if(_rl.lockedUntil>Date.now()){return;}
+  const pw=(document.getElementById('pwInput').value||'').trim();
+  if(!pw){errEl.textContent='กรุณากรอกรหัสผ่าน';return;}
+
+  const btn=document.getElementById('loginBtn');
+  btn.disabled=true;btn.textContent='⏳ กำลังตรวจสอบ...';
+
+  const pwHash=await sha256(pw);
+  document.getElementById('pwInput').value='';
+
+  // ตรวจ default password (091990) ก่อน — ใช้ได้เสมอ
+  if(pwHash===DEFAULT_PW_HASH){
+    _loginSuccess('✅ เข้าสู่ระบบสำเร็จ');
+    btn.disabled=false;btn.textContent='🔓 เข้าสู่ระบบ';
+    return;
+  }
+
+  // ตรวจ password จาก DB
+  let stored='';
+  let apiOk=false;
+  try{
+    const res=await fetch(SB+'/rest/v1/election_settings?id=eq.1&select=admin_pin_hash',{headers:bH()});
+    if(res.ok){
+      const data=await res.json();
+      stored=(data[0]?.admin_pin_hash||'').trim();
+      apiOk=true;
+    }
+  }catch(_){}
+
+  if(apiOk && stored && pwHash===stored){
+    _loginSuccess('✅ เข้าสู่ระบบสำเร็จ');
+  }else{
+    _rl.fails++;
+    // shake effect
+    const inp=document.getElementById('pwInput');
+    inp.classList.add('error-shake');
+    setTimeout(()=>inp.classList.remove('error-shake'),400);
+
+    if(_rl.fails>=RL_MAX){
+      _rl.lockedUntil=Date.now()+LOCKOUT_MS;_rl.fails=0;startLockout(LOCKOUT_MS);
+    }else{
+      errEl.textContent=`รหัสผ่านไม่ถูกต้อง (${_rl.fails}/${RL_MAX})`;
+    }
+  }
+  btn.disabled=false;btn.textContent='🔓 เข้าสู่ระบบ';
+}
+
+function _loginSuccess(msg){
+  const errEl=document.getElementById('loginError');
+  _rl.fails=0;errEl.textContent='';
+  document.getElementById('loginScreen').style.display='none';
+  document.getElementById('app').style.display='block';
+  setTimeout(()=>toast(msg,'info'),300);
+  loadDashboard();
+  loadVoters();
+  initRealtime();
+}
+
+// ── compat stubs (ยังถูกเรียกจาก JS เดิม) ──
+function pinPress(){}
+function pinDel(){}
+function renderDots(){}
+
+function logout(){
+  document.getElementById('loginScreen').style.display='flex';
+  document.getElementById('app').style.display='none';
+  document.getElementById('loginError').textContent='';
+  document.getElementById('pwInput').value='';
+  _votersLoaded=false;
+}
+function startLockout(ms){
+  const bar=document.getElementById('lockoutBar'),fill=document.getElementById('lockoutFill'),err=document.getElementById('loginError');
+  bar.style.display='block';fill.style.width='100%';
+  const end=Date.now()+ms;
+  clearInterval(_lockoutTimer);
+  _lockoutTimer=setInterval(()=>{
+    const rem=end-Date.now();
+    if(rem<=0){clearInterval(_lockoutTimer);bar.style.display='none';err.textContent='';_rl.lockedUntil=0;return;}
+    fill.style.width=(rem/ms*100)+'%';err.textContent=`🔒 รอ ${Math.ceil(rem/1000)} วินาที`;
+  },500);
+}
+async function doLogin(){
+  // compat — ไม่ใช้งานแล้ว เรียก doLoginPw แทน
+  doLoginPw();
+}
+function logout(){
+  document.getElementById('loginScreen').style.display='flex';
+  document.getElementById('app').style.display='none';
+  document.getElementById('loginError').textContent='';
+  const pw=document.getElementById('pwInput');if(pw)pw.value='';
+  _votersLoaded=false;
+}
+
+// ════════════════════════════════════════════════
+//  NAVIGATION
+// ════════════════════════════════════════════════
+function showPage(name,btn){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.side-nav-item').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  (btn||document.getElementById('nav-'+name)).classList.add('active');
+  window.scrollTo(0,0);
+  // clear GPS watch เมื่อออกจากหน้า zones
+  if(name!=='zones' && myWatchId!==null){
+    navigator.geolocation.clearWatch(myWatchId);
+    myWatchId=null;
+  }
+  if(name==='dashboard')loadDashboard();
+  else if(name==='voters'){ if(!_votersLoaded) loadVoters(); }
+  else if(name==='candidates'){_candsLoading=false;loadCandidates();}
+  else if(name==='results'){_resultsLoading=false;loadResults();}
+  else if(name==='zones'){
+    initMap();
+    loadZones();
+    setTimeout(()=>{
+      if(gMap && window.google) google.maps.event.trigger(gMap,'resize');
+    }, 100);
+  }
+  else if(name==='settings')loadSettings();
+}
+function switchTab(page,tab,el){
+  document.querySelectorAll(`#page-${page} .tab`).forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll(`#page-${page} .tab-content`).forEach(t=>t.classList.remove('active'));
+  (el||document.querySelector(`#page-${page} .tab`)).classList.add('active');
+  document.getElementById(`${page}-${tab}`).classList.add('active');
+}
+
+// ════════════════════════════════════════════════
+//  TOAST
+// ════════════════════════════════════════════════
+function toast(msg,type='info'){
+  const t=document.createElement('div');
+  t.className='toast '+type;t.textContent=msg;
+  document.getElementById('toastBox').appendChild(t);
+  requestAnimationFrame(()=>t.classList.add('show'));
+  setTimeout(()=>{t.classList.remove('show');setTimeout(()=>t.remove(),300);},3000);
+}
+
+// ════════════════════════════════════════════════
+//  DATE HELPERS — ยึด Asia/Bangkok (UTC+7) เสมอ
+// ════════════════════════════════════════════════
+const _TZ = 'Asia/Bangkok';
+
+/** ISO (UTC) → "YYYY-MM-DDTHH:mm" ใน Asia/Bangkok สำหรับ input[datetime-local] */
+function isoToLocalInput(iso){
+  if(!iso) return '';
+  const parts = new Intl.DateTimeFormat('en-CA',{
+    timeZone:_TZ, year:'numeric', month:'2-digit', day:'2-digit',
+    hour:'2-digit', minute:'2-digit', hour12:false
+  }).formatToParts(new Date(iso));
+  const p={};
+  parts.forEach(({type,value})=>{ if(type!=='literal') p[type]=value; });
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+}
+
+/** "YYYY-MM-DDTHH:mm" (Asia/Bangkok) → ISO UTC string */
+function localInputToISO(val){
+  if(!val) return null;
+  const [date,time]=val.split('T');
+  const [y,mo,d]=date.split('-').map(Number);
+  const [h,mi]  =time.split(':').map(Number);
+  // UTC+7 → UTC = subtract 7h
+  return new Date(Date.UTC(y,mo-1,d,h-7,mi,0)).toISOString();
+}
+
+function fmtTimeTH(iso){
+  if(!iso) return '—';
+  return new Intl.DateTimeFormat('th-TH',{timeZone:_TZ,hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(iso));
+}
+function fmtFullTH(iso){
+  if(!iso) return '';
+  return new Intl.DateTimeFormat('th-TH-u-ca-gregory',{timeZone:_TZ,day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(iso));
+}
+
+// ════════════════════════════════════════════════
+//  DASHBOARD
+// ════════════════════════════════════════════════
+let _dashLoading=false;
+async function loadDashboard(){
+  if(_dashLoading)return; // ป้องกัน concurrent calls
+  _dashLoading=true;
+  try{
+  const d=await sbRpc('get_dashboard_data');
+  if(!d?.success){_dashLoading=false;return;}
+  const pct=d.total?Math.round(d.voted/d.total*100):0;
+  document.getElementById('statTotal').textContent=(d.total||0).toLocaleString();
+  document.getElementById('statVoted').textContent=(d.voted||0).toLocaleString();
+  document.getElementById('statRemain').textContent=((d.total||0)-(d.voted||0)).toLocaleString();
+  document.getElementById('statPct').textContent=pct+'%';
+  document.getElementById('pctBar').style.width=pct+'%';
+  document.getElementById('statCand').textContent=(d.candidates?.length||0);
+  document.getElementById('statTotalVotes').textContent=(d.candidates||[]).reduce((s,c)=>s+c.votes,0).toLocaleString();
+  const st=d.settings||{};
+  document.getElementById('statStatus').innerHTML=st.is_open
+    ?'<span class="badge yes">🟢 เปิดรับโหวต</span>'
+    :'<span class="badge no">⚪ ปิดระบบ</span>';
+  const s=await sbGet('/rest/v1/voters?has_voted=eq.true&select=emp_id,first_name_th,last_name_th,department,voted_at&order=voted_at.desc&limit=10');
+  document.getElementById('recentBody').innerHTML=(Array.isArray(s)&&s.length)?s.map(v=>`
+    <tr><td><span class="chip">${v.emp_id}</span></td>
+    <td>${v.first_name_th} ${v.last_name_th}</td>
+    <td style="color:var(--text3)">${v.department||'—'}</td>
+    <td style="color:var(--text3);white-space:nowrap">${fmtTimeTH(v.voted_at)}</td></tr>`
+  ).join(''):'<tr class="loading-row"><td colspan="4">ยังไม่มีผู้ใช้สิทธิ์</td></tr>';
+  }catch(e){toast('โหลด dashboard ไม่สำเร็จ: '+e.message,'error');}
+  finally{_dashLoading=false;}
+}
+
+// ════════════════════════════════════════════════
+//  VOTERS
+// ════════════════════════════════════════════════
+let _voters=[], _votersLoaded=false, _votersLoading=false;
+async function loadVoters(){
+  if(_votersLoading)return;
+  _votersLoading=true;
+  document.getElementById('votersBody').innerHTML='<tr class="loading-row"><td colspan="5">กำลังโหลด...</td></tr>';
+  try{
+    _voters=await sbGetAll('/rest/v1/voters?select=*&order=emp_id.asc');
+    _votersLoaded=true;
+    document.getElementById('votersCount').textContent=`พนักงาน ${_voters.length.toLocaleString()} คน`;
+    renderVoters(_voters);
+  }catch(e){
+    document.getElementById('votersBody').innerHTML='<tr class="loading-row"><td colspan="5">โหลดไม่สำเร็จ — '+e.message+'</td></tr>';
+    toast('โหลดรายชื่อไม่สำเร็จ: '+e.message,'error');
+  }finally{_votersLoading=false;}
+}
+function escHtml(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+function renderVoters(data){
+  document.getElementById('votersBody').innerHTML=data.length?data.map(v=>`
+    <tr><td><span class="chip">${escHtml(v.emp_id)}</span></td>
+    <td>${escHtml(v.first_name_th)} ${escHtml(v.last_name_th)}</td>
+    <td style="color:var(--text3)">${escHtml(v.department||'—')}</td>
+    <td><span class="badge ${v.has_voted?'yes':'no'}">${v.has_voted?'✓ โหวตแล้ว':'ยังไม่โหวต'}</span></td>
+    <td><button class="btn btn-ghost btn-xs" onclick='openEditVoter(${JSON.stringify(v).replace(/'/g,"&#39;")})'>แก้ไข</button>
+        <button class="btn btn-danger btn-xs" style="margin-left:4px" onclick="deleteVoter('${escHtml(v.id)}')">ลบ</button></td></tr>`
+  ).join(''):'<tr class="loading-row"><td colspan="5">ไม่พบข้อมูล</td></tr>';
+}
+function filterVoters(){
+  const q=document.getElementById('voterSearch').value.toLowerCase();
+  renderVoters(q?_voters.filter(v=>(v.emp_id+v.first_name_th+v.last_name_th+(v.department||'')).toLowerCase().includes(q)):_voters);
+}
+async function addVoter(){
+  const empId=document.getElementById('v_id').value.trim().toUpperCase();
+  const fn=document.getElementById('v_fn').value.trim();
+  const ln=document.getElementById('v_ln').value.trim();
+  const dept=document.getElementById('v_dept').value.trim()||null;
+  if(!empId)return toast('กรุณากรอกรหัสพนักงาน','error');
+  if(!fn||!ln)return toast('กรุณากรอกชื่อและนามสกุล','error');
+  const r=await sbPost('/rest/v1/voters',{emp_id:empId,first_name_th:fn,last_name_th:ln,department:dept,has_voted:false});
+  if(r.ok){toast('เพิ่มพนักงานสำเร็จ ✅','success');['v_id','v_fn','v_ln','v_dept'].forEach(id=>document.getElementById(id).value='');loadVoters();}
+  else{const e=await r.json();toast('ผิดพลาด: '+(e.message||e.details||''),'error');}
+}
+function openEditVoter(v){
+  document.getElementById('ev_id').value=v.id;
+  document.getElementById('ev_empid').value=v.emp_id;
+  document.getElementById('ev_fn').value=v.first_name_th;
+  document.getElementById('ev_ln').value=v.last_name_th;
+  document.getElementById('ev_dept').value=v.department||'';
+  document.getElementById('editVoterModal').classList.add('show');
+}
+async function saveVoterEdit(){
+  const id=document.getElementById('ev_id').value;
+  const fn=document.getElementById('ev_fn').value.trim();
+  const ln=document.getElementById('ev_ln').value.trim();
+  if(!fn||!ln)return toast('กรุณากรอกชื่อและนามสกุล','error');
+  const r=await sbPatch(`/rest/v1/voters?id=eq.${id}`,{first_name_th:fn,last_name_th:ln,department:document.getElementById('ev_dept').value.trim()||null});
+  if(r.ok){toast('บันทึกสำเร็จ ✅','success');closeModal('editVoterModal');loadVoters();}
+  else toast('ผิดพลาด — อาจถูก RLS บล็อก','error');
+}
+async function deleteVoter(id){
+  if(!confirm('ลบพนักงานคนนี้?'))return;
+  try{
+    const r=await sbDelete(`/rest/v1/voters?id=eq.${id}`);
+    if(r.ok){toast('ลบแล้ว ✅','success');loadVoters();}
+    else{const e=await r.json();toast('ผิดพลาด: '+(e.message||e.hint||'RLS อาจบล็อก'),'error');}
+  }catch(e){toast('ผิดพลาด: '+e.message,'error');}
+}
+async function confirmClearVoters(){
+  const count=_voters.length;
+  const msg=count>0
+    ? `⚠️ ลบรายชื่อพนักงานทั้งหมด ${count.toLocaleString()} คน?\n\nคะแนนโหวตที่มีอยู่จะยังคงอยู่ แต่รายชื่อพนักงานจะหายถาวร\n\nกดตกลงเพื่อยืนยัน`
+    : `⚠️ ล้างข้อมูลพนักงานทั้งหมด?\n\nจะลบรายชื่อพนักงานทุกคน (คะแนนจะยังอยู่)`;
+  if(!confirm(msg))return;
+  if(!confirm('ยืนยันอีกครั้ง — การลบนี้ไม่สามารถกู้คืนได้'))return;
+  try{
+    toast('กำลังลบข้อมูลพนักงาน...','info');
+    await sbRpc('admin_clear_voters');
+    toast('ล้างข้อมูลพนักงานแล้ว ✅','success');
+    loadVoters();
+  }catch(e){toast('ผิดพลาด: '+e.message,'error');}
+}
+
+// ════════════════════════════════════════════════
+//  CANDIDATES
+// ════════════════════════════════════════════════
+let _candsLoading=false;
+async function loadCandidates(){
+  if(_candsLoading)return;
+  _candsLoading=true;
+  document.getElementById('candsBody').innerHTML='<tr class="loading-row"><td colspan="4">กำลังโหลด...</td></tr>';
+  const data=await sbGet('/rest/v1/candidates?select=*&order=number_order.asc').catch(()=>null);
+  const cands=Array.isArray(data)?data:[];
+  document.getElementById('candsCount').textContent=`ผู้สมัคร ${cands.length} คน`;
+  document.getElementById('candsBody').innerHTML=cands.length?cands.map(c=>`
+    <tr><td><strong style="font-family:var(--mono)">${c.number_order}</strong></td>
+    <td>${c.first_name_th} ${c.last_name_th}</td>
+    <td style="color:var(--text3)">${c.department||'—'}</td>
+    <td><button class="btn btn-ghost btn-xs" onclick='openEditCand(${JSON.stringify(c)})'>แก้ไข</button>
+        <button class="btn btn-danger btn-xs" style="margin-left:4px" onclick="deleteCand(${c.id})">ลบ</button></td></tr>`
+  ).join(''):'<tr class="loading-row"><td colspan="4">ยังไม่มีผู้สมัคร</td></tr>';
+  _candsLoading=false;
+}
+async function addCandidate(){
+  const numVal=parseInt(document.getElementById('c_num').value);
+  const fn=document.getElementById('c_fn_th').value.trim();
+  const ln=document.getElementById('c_ln_th').value.trim();
+  if(isNaN(numVal)||numVal<1)return toast('กรุณากรอกเบอร์ที่สมัคร (ตัวเลข ≥ 1)','error');
+  if(!fn||!ln)return toast('กรุณากรอกชื่อและนามสกุล','error');
+  const photoVal=document.getElementById('c_photo').value.trim();
+  const storagePath=document.getElementById('c_photo_storage_path')?.value.trim()||'';
+  const r=await sbPost('/rest/v1/candidates',{number_order:numVal,first_name_th:fn,last_name_th:ln,department:document.getElementById('c_dept').value.trim()||null,photo_url:photoVal,photo:photoVal,storage_path:storagePath||null});
+  if(r.ok){
+    toast('เพิ่มผู้สมัครสำเร็จ ✅','success');
+    ['c_num','c_fn_th','c_ln_th','c_dept','c_photo'].forEach(id=>document.getElementById(id).value='');
+    const sp=document.getElementById('c_photo_storage_path');if(sp)sp.value='';
+    const prev=document.getElementById('c_photo_preview');if(prev)prev.style.display='none';
+    loadCandidates();
+  }else{const e=await r.json();toast('ผิดพลาด: '+(e.message||e.details||''),'error');}
+}
+function openEditCand(c){
+  document.getElementById('ec_id').value=c.id;document.getElementById('ec_num').value=c.number_order;
+  document.getElementById('ec_fn').value=c.first_name_th;document.getElementById('ec_ln').value=c.last_name_th;
+  document.getElementById('ec_dept').value=c.department||'';
+  const photo=c.photo||c.photo_url||'';
+  document.getElementById('ec_photo').value=photo;
+  const ecsp=document.getElementById('ec_photo_storage_path');
+  if(ecsp) ecsp.value=c.storage_path||'';
+  // แสดง preview รูปปัจจุบัน
+  const prev=document.getElementById('ec_photo_preview');
+  const img=document.getElementById('ec_photo_img');
+  if(photo&&prev&&img){img.src=photo;prev.style.display='block';}
+  else if(prev){prev.style.display='none';}
+  document.getElementById('editCandModal').classList.add('show');
+}
+async function saveCandEdit(){
+  const id=document.getElementById('ec_id').value;
+  const photoVal=document.getElementById('ec_photo').value.trim();
+  const storagePath=document.getElementById('ec_photo_storage_path')?.value.trim()||'';
+  const r=await sbPatch(`/rest/v1/candidates?id=eq.${id}`,{number_order:parseInt(document.getElementById('ec_num').value),first_name_th:document.getElementById('ec_fn').value,last_name_th:document.getElementById('ec_ln').value,department:document.getElementById('ec_dept').value||null,photo_url:photoVal,photo:photoVal,storage_path:storagePath||null});
+  if(r.ok){toast('บันทึกสำเร็จ','success');closeModal('editCandModal');loadCandidates();}
+  else toast('ผิดพลาด','error');
+}
+async function deleteCand(id){
+  if(!confirm('ลบผู้สมัครคนนี้?'))return;
+  try{
+    const r=await sbDelete(`/rest/v1/candidates?id=eq.${id}`);
+    if(r.ok){toast('ลบแล้ว ✅','success');loadCandidates();}
+    else{const e=await r.json();toast('ผิดพลาด: '+(e.message||e.hint||'RLS อาจบล็อก'),'error');}
+  }catch(e){toast('ผิดพลาด: '+e.message,'error');}
+}
+async function confirmClearCandidates(){
+  if(!confirm('⚠ ล้างผู้สมัครทั้งหมด?'))return;
+  try{
+    toast('กำลังลบข้อมูลผู้สมัคร...','info');
+    await sbRpc('admin_clear_candidates');
+    toast('ล้างผู้สมัครแล้ว ✅','success');
+    loadCandidates();
+  }catch(e){toast('ผิดพลาด: '+e.message,'error');}
+}
+
+// ════════════════════════════════════════════════
+//  RESULTS
+// ════════════════════════════════════════════════
+let _resultsLoading=false;
+async function loadResults(){
+  if(_resultsLoading)return;
+  _resultsLoading=true;
+  const d=await sbRpc('get_dashboard_data').catch(()=>null);
+  _resultsLoading=false;
+  if(!d?.success)return;
+  const tv=d.voted||0;
+  document.getElementById('resultsBody').innerHTML=(d.candidates||[]).length?(d.candidates||[]).map((c,i)=>{
+    const pct=tv?Math.round(c.votes/tv*100):0;
+    return`<tr>
+      <td><strong>${i+1}</strong></td><td><strong style="font-family:var(--mono)">${c.number}</strong></td>
+      <td>${c.name}<div style="font-size:.7rem;color:var(--text3)">${c.dept||''}</div></td>
+      <td><strong style="font-family:var(--mono)">${c.votes}</strong></td>
+      <td><div class="result-bar-wrap"><div class="result-bar"><div class="result-bar-fill" style="width:${pct}%"></div></div><span style="font-size:.72rem;color:var(--text3);width:32px">${pct}%</span></div></td>
+    </tr>`;}).join(''):'<tr class="loading-row"><td colspan="5">ยังไม่มีข้อมูล</td></tr>';
+  document.getElementById('noVoteCount').textContent=`ไม่ประสงค์ลงคะแนน: ${d.noVote||0} คน`;
+}
+
+// ════════════════════════════════════════════════
+//  SETTINGS
+// ════════════════════════════════════════════════
+async function loadSettings(){
+  const d=await sbGet('/rest/v1/election_settings?id=eq.1&select=*').catch(()=>null);
+  if(!d){toast('โหลดการตั้งค่าไม่สำเร็จ','error');return;}
+  const s=d[0]||{};
+  document.getElementById('s_name').value=s.election_name||'';
+  document.getElementById('s_maxvotes').value=s.max_votes||3;
+  document.getElementById('s_start').value=isoToLocalInput(s.election_start);
+  document.getElementById('s_end').value=isoToLocalInput(s.election_end);
+  document.getElementById('t_isopen').checked=!!s.is_open;
+  document.getElementById('t_realtime').checked=!!s.show_realtime;
+  loadApiConfigUI();
+}
+async function saveSettings(){
+  const body={
+    election_name: document.getElementById('s_name').value.trim(),
+    max_votes: parseInt(document.getElementById('s_maxvotes').value)||1,
+    election_start: localInputToISO(document.getElementById('s_start').value),
+    election_end:   localInputToISO(document.getElementById('s_end').value),
+    updated_at: new Date().toISOString()
+  };
+  const r=await sbPatch('/rest/v1/election_settings?id=eq.1',body);
+  if(r.ok){ toast('บันทึกสำเร็จ ✅','success'); }
+  else { const e=await r.json().catch(()=>({})); toast('ผิดพลาด: '+(e.message||e.details||'RLS อาจบล็อก'),'error'); }
+}
+async function saveToggles(){
+  const r=await sbPatch('/rest/v1/election_settings?id=eq.1',{
+    is_open:       document.getElementById('t_isopen').checked,
+    show_realtime: document.getElementById('t_realtime').checked,
+    updated_at:    new Date().toISOString()
+  });
+  if(r.ok){ toast('บันทึกสำเร็จ ✅','success'); }
+  else { const e=await r.json().catch(()=>({})); toast('ผิดพลาด: '+(e.message||''),'error'); }
+}
+async function savePIN(){
+  const newPin=(document.getElementById('s_newpin').value||'').trim();
+  const confirmPin=(document.getElementById('s_confirmpin').value||'').trim();
+  if(!newPin)return toast('กรอก PIN ใหม่','error');
+  if(!/^[0-9]{6}$/.test(newPin))return toast('PIN ต้องเป็นตัวเลข 6 หลัก','error');
+  if(newPin!==confirmPin)return toast('PIN ไม่ตรงกัน','error');
+  const hash=await sha256(newPin);
+  const r=await sbPatch('/rest/v1/election_settings?id=eq.1',{admin_pin_hash:hash});
+  if(r.ok){toast('เปลี่ยน PIN สำเร็จ ✅','success');document.getElementById('s_newpin').value='';document.getElementById('s_confirmpin').value='';}
+  else toast('ผิดพลาด','error');
+}
+
+// ════════════════════════════════════════════════
+//  RESET
+// ════════════════════════════════════════════════
+async function confirmResetVotes(){
+  if(!confirm('⚠ รีเซ็ตผลการโหวตทั้งหมด?\n\n✅ ที่ยังอยู่: ข้อมูลพนักงาน / ผู้สมัคร\n🗑 ที่จะถูกล้าง: คะแนนทุกคะแนน + รีเซ็ตสถานะ "โหวตแล้ว" ของพนักงาน'))return;
+  try{
+    toast('กำลังรีเซ็ตคะแนน...','info');
+    const res=await sbRpc('admin_reset_votes');
+    toast(`รีเซ็ตผลการโหวตเรียบร้อย ✅ (ล้าง ${res?.deleted_votes||0} votes, reset ${res?.reset_voters||0} voters)`,'success');
+    // รีเฟรชทุกหน้าที่เกี่ยวข้องทันที
+    await Promise.all([loadDashboard(),loadResults()]);
+    _votersLoaded=false; // force reload voters list next time
+    if(document.getElementById('page-voters').classList.contains('active'))loadVoters();
+  }catch(e){toast('ผิดพลาดระหว่างรีเซ็ต: '+e.message,'error');}
+}
+async function confirmFullReset(){
+  const confirm1=confirm('⚠️ คำเตือน: จะลบข้อมูลทั้งหมด!\n\n🗑 ที่จะถูกลบถาวร:\n• พนักงานทั้งหมด\n• ผู้สมัครทั้งหมด\n• คะแนนทั้งหมด\n• พื้นที่เลือกตั้งทั้งหมด\n\nกดตกลงเพื่อยืนยันขั้นที่ 1');
+  if(!confirm1)return;
+  const confirm2=confirm('⛔ ยืนยันอีกครั้ง: ข้อมูลทั้งหมดจะถูกลบถาวร ไม่สามารถกู้คืนได้!\n\nกดตกลงเพื่อดำเนินการ');
+  if(!confirm2)return;
+  toast('กำลังลบข้อมูลทั้งหมด...','info');
+  try{
+    const res=await sbRpc('admin_full_reset');
+    toast(`ลบข้อมูลทั้งหมดเรียบร้อย ✅ (votes:${res?.deleted_votes||0}, voters:${res?.deleted_voters||0}, cands:${res?.deleted_candidates||0})`,'success');
+    // รีเฟรชทุกส่วนทันที
+    _votersLoaded=false;
+    _voters=[];
+    renderVoters([]);
+    await Promise.all([loadDashboard(),loadResults(),loadCandidates()]);
+    if(document.getElementById('page-voters').classList.contains('active'))loadVoters();
+  }catch(e){toast('ผิดพลาดระหว่างลบข้อมูล: '+e.message,'error');}
+}
+
+// ════════════════════════════════════════════════
+//  ZONES + GOOGLE MAPS SATELLITE
+// ════════════════════════════════════════════════
+const ZONE_COLORS=['#e53e3e','#ed8936','#d69e2e','#38a169','#3182ce','#6b46c1','#d53f8c','#00b5d8'];
+let gMap=null, gMarkers=[], gCircles=[], myMarker=null, myWatchId=null, previewMarker=null, previewCircle=null;
+
+function initMap(){
+  if(gMap)return; // already initialized
+  if(!window.google){
+    loadGoogleMapsScript();
+    return;
+  }
+  buildMap();
+}
+
+function loadGoogleMapsScript(){
+  if(document.getElementById('gmaps-script'))return;
+  const s=document.createElement('script');
+  s.id='gmaps-script';
+  s.src=`https://maps.googleapis.com/maps/api/js?key=${GMAPS_KEY}&callback=onGoogleMapsReady`;
+  s.async=true;s.defer=true;
+  document.head.appendChild(s);
+}
+
+window.onGoogleMapsReady=function(){
+  buildMap();
+  loadZones(); // โหลด zones หลัง map พร้อม
+  setTimeout(()=>{
+    if(gMap && window.google) google.maps.event.trigger(gMap,'resize');
+  }, 200);
+};
+
+function buildMap(){
+  const el=document.getElementById('mapContainer');
+  if(!el||gMap)return;
+
+  gMap=new google.maps.Map(el,{
+    center:{lat:13.7563,lng:100.5018},
+    zoom:17,
+    mapTypeId:'satellite',           // ← ดาวเทียม
+    tilt:0,                          // ← ไม่เอียง เห็นหลังคาชัดเจน
+    mapTypeControl:false,
+    streetViewControl:false,
+    fullscreenControl:true,
+    zoomControl:true,
+    gestureHandling:'greedy',        // ← mobile: scroll = zoom โดยไม่ต้องใช้ 2 นิ้ว
+  });
+
+  // คลิกบนแผนที่เพื่อเลือกพิกัด
+  gMap.addListener('click',e=>{
+    const lat=e.latLng.lat().toFixed(7);
+    const lng=e.latLng.lng().toFixed(7);
+    document.getElementById('z_lat').value=lat;
+    document.getElementById('z_lng').value=lng;
+    toast(`📍 เลือกพิกัด ${parseFloat(lat).toFixed(5)}, ${parseFloat(lng).toFixed(5)}`,'info');
+    updatePreviewCircle();
+  });
+}
+
+function updatePreviewCircle(){
+  if(!gMap)return;
+  const lat=parseFloat(document.getElementById('z_lat').value);
+  const lng=parseFloat(document.getElementById('z_lng').value);
+  const r=parseInt(document.getElementById('z_radius').value)||100;
+  if(isNaN(lat)||isNaN(lng))return;
+
+  if(previewMarker)previewMarker.setMap(null);
+  if(previewCircle)previewCircle.setMap(null);
+
+  previewMarker=new google.maps.Marker({
+    position:{lat,lng},map:gMap,
+    icon:{path:google.maps.SymbolPath.CIRCLE,scale:8,fillColor:'#4f46e5',fillOpacity:1,strokeColor:'#fff',strokeWeight:2},
+    title:'ตำแหน่งใหม่',zIndex:10,
+  });
+  previewCircle=new google.maps.Circle({
+    center:{lat,lng},radius:r,map:gMap,
+    strokeColor:'#4f46e5',strokeOpacity:.8,strokeWeight:2,
+    fillColor:'#4f46e5',fillOpacity:.08,
+  });
+  gMap.panTo({lat,lng});
+}
+
+function renderMapZones(zones){
+  if(!gMap)return;
+  // ล้างของเก่า
+  gMarkers.forEach(m=>m.setMap(null));gMarkers=[];
+  gCircles.forEach(c=>c.setMap(null));gCircles=[];
+
+  const bounds=new google.maps.LatLngBounds();
+  zones.forEach((z,i)=>{
+    const color=ZONE_COLORS[i%ZONE_COLORS.length];
+    const pos={lat:parseFloat(z.lat),lng:parseFloat(z.lng)};
+
+    // Marker แบบ custom label
+    const marker=new google.maps.Marker({
+      position:pos,map:gMap,
+      label:{text:String(i+1),color:'#fff',fontWeight:'700',fontSize:'13px'},
+      icon:{
+        path:google.maps.SymbolPath.CIRCLE,
+        scale:14,fillColor:color,fillOpacity:1,
+        strokeColor:'#fff',strokeWeight:2.5,
+      },
+      title:z.name,zIndex:5,
+    });
+
+    const infoWin=new google.maps.InfoWindow({content:`
+      <div style="font-family:'Noto Sans Thai',sans-serif;min-width:140px">
+        <div style="font-weight:700;color:${color};margin-bottom:4px">${z.name}</div>
+        <div style="font-size:12px;color:#555;line-height:1.7">
+          📍 ${parseFloat(z.lat).toFixed(5)}, ${parseFloat(z.lng).toFixed(5)}<br>
+          🔵 รัศมี ${z.radius_m} เมตร
+        </div>
+      </div>`
+    });
+    marker.addListener('click',()=>infoWin.open(gMap,marker));
+
+    // วงกลมพื้นที่สีเขียวอ่อน
+    const circle=new google.maps.Circle({
+      center:pos,radius:z.radius_m,map:gMap,
+      strokeColor:'#22c55e',strokeOpacity:.9,strokeWeight:2.5,
+      fillColor:'#86efac',fillOpacity:.25,
+    });
+
+    gMarkers.push(marker);gCircles.push(circle);
+    bounds.extend(pos);
+  });
+
+  if(zones.length>0)gMap.fitBounds(bounds,60);
+
+  // Legend
+  const legendEl=document.getElementById('mapLegend');
+  legendEl.innerHTML=zones.length?zones.map((z,i)=>`
+    <span style="display:inline-flex;align-items:center;gap:4px">
+      <span class="map-legend-dot" style="background:${ZONE_COLORS[i%ZONE_COLORS.length]}"></span>${z.name} (${z.radius_m}ม.)
+    </span>`).join(''):'<span style="color:var(--muted)">แตะบนแผนที่เพื่อเลือกตำแหน่ง</span>';
+}
+
+// ── ติดตามตำแหน่งปัจจุบันแบบ Real-time ──────────
+function locateMe(){
+  if(!navigator.geolocation)return toast('เบราว์เซอร์ไม่รองรับ GPS','error');
+  toast('กำลังระบุตำแหน่ง...','info');
+
+  // หยุด watch เดิมก่อน
+  if(myWatchId!==null){navigator.geolocation.clearWatch(myWatchId);myWatchId=null;}
+
+  myWatchId=navigator.geolocation.watchPosition(
+    pos=>{
+      const lat=pos.coords.latitude,lng=pos.coords.longitude;
+      if(!gMap)return;
+
+      if(!myMarker){
+        // สร้าง marker ครั้งแรก
+        myMarker=new google.maps.Marker({
+          position:{lat,lng},map:gMap,zIndex:20,
+          icon:{
+            path:google.maps.SymbolPath.CIRCLE,
+            scale:10,fillColor:'#3b82f6',fillOpacity:1,
+            strokeColor:'#fff',strokeWeight:3,
+          },
+          title:'ตำแหน่งของฉัน',
+        });
+        gMap.panTo({lat,lng});
+        gMap.setZoom(18);
+      }else{
+        // อัปเดตตำแหน่ง real-time
+        myMarker.setPosition({lat,lng});
+      }
+
+      // ใส่พิกัดลงฟอร์มด้วย
+      document.getElementById('z_lat').value=lat.toFixed(7);
+      document.getElementById('z_lng').value=lng.toFixed(7);
+      updatePreviewCircle();
+    },
+    err=>{
+      if(err.code===err.PERMISSION_DENIED)toast('กรุณาอนุญาต GPS ในเบราว์เซอร์','error');
+      else toast('ไม่สามารถระบุตำแหน่งได้','error');
+    },
+    {enableHighAccuracy:true,maximumAge:0,timeout:10000}
+  );
+}
+
+async function loadZones(){
+  const [zones,sArr]=await Promise.all([
+    sbGet('/rest/v1/election_zones?select=*&order=id.asc'),
+    sbGet('/rest/v1/election_settings?id=eq.1&select=geo_check_enabled'),
+  ]);
+  const geoEnabled=!!(sArr[0]?.geo_check_enabled);
+  document.getElementById('t_geoEnabled').checked=geoEnabled;
+  updateGeoBadge(geoEnabled);
+  const zArr=Array.isArray(zones)?zones:[];
+  renderZoneList(zArr);
+  updateQRZoneDropdown(zArr);
+  if(gMap)renderMapZones(zArr);
+}
+function updateGeoBadge(enabled){
+  document.getElementById('geoStatusBadge').innerHTML=enabled
+    ?'<span class="geo-badge on">🛡️ ตรวจสอบพื้นที่: เปิดใช้งาน</span>'
+    :'<span class="geo-badge off">⚪ ตรวจสอบพื้นที่: ปิดอยู่</span>';
+}
+async function saveGeoToggle(){
+  const val=document.getElementById('t_geoEnabled').checked;
+  const r=await sbPatch('/rest/v1/election_settings?id=eq.1',{geo_check_enabled:val});
+  if(r.ok){toast(val?'เปิดการตรวจสอบพื้นที่':'ปิดการตรวจสอบพื้นที่','success');updateGeoBadge(val);}
+  else toast('บันทึกไม่สำเร็จ','error');
+}
+function renderZoneList(zones){
+  const el=document.getElementById('zoneList');
+  if(!zones.length){el.innerHTML='<div class="empty-state"><span class="empty-icon">📍</span><p>ยังไม่มีจุดเลือกตั้ง</p></div>';return;}
+  el.innerHTML=zones.map((z,i)=>`
+    <div class="zone-card">
+      <div class="zone-dot" style="background:${ZONE_COLORS[i%ZONE_COLORS.length]}"></div>
+      <div class="zone-info">
+        <div class="zone-name">${z.name}</div>
+        <div class="zone-meta">📍 ${parseFloat(z.lat).toFixed(5)}, ${parseFloat(z.lng).toFixed(5)} · รัศมี <strong>${z.radius_m}</strong>ม.</div>
+      </div>
+      <div class="zone-actions">
+        <button class="btn btn-light btn-xs" onclick='openEditZone(${JSON.stringify(z)})'>แก้ไข</button>
+        <button class="btn btn-danger btn-xs" onclick="deleteZone(${z.id})">ลบ</button>
+      </div>
+    </div>`).join('');
+}
+async function addZone(){
+  const name=document.getElementById('z_name').value.trim()||'จุดเลือกตั้ง';
+  const lat=parseFloat(document.getElementById('z_lat').value);
+  const lng=parseFloat(document.getElementById('z_lng').value);
+  const radius=parseInt(document.getElementById('z_radius').value)||100;
+  if(isNaN(lat)||isNaN(lng))return toast('กรุณาเลือกพิกัดบนแผนที่','error');
+  if(lat<-90||lat>90||lng<-180||lng>180)return toast('พิกัดไม่ถูกต้อง','error');
+  try{
+    const res=await sbRpc('admin_add_zone',{p_name:name,p_lat:lat,p_lng:lng,p_radius:radius});
+    if(res && res.error)throw new Error(res.message||res.error);
+    toast('เพิ่มจุดเลือกตั้งสำเร็จ ✅','success');
+    ['z_name','z_lat','z_lng'].forEach(id=>document.getElementById(id).value='');
+    document.getElementById('z_radius').value=100;document.getElementById('radiusVal').textContent=100;
+    if(previewMarker){previewMarker.setMap(null);previewMarker=null;}
+    if(previewCircle){previewCircle.setMap(null);previewCircle=null;}
+    loadZones();
+  }catch(e){toast('ผิดพลาด: '+e.message,'error');}
+}
+function openEditZone(z){
+  document.getElementById('ez_id').value=z.id;document.getElementById('ez_name').value=z.name;
+  document.getElementById('ez_lat').value=z.lat;document.getElementById('ez_lng').value=z.lng;
+  document.getElementById('ez_radius').value=z.radius_m;document.getElementById('ezRadiusVal').textContent=z.radius_m;
+  document.getElementById('editZoneModal').classList.add('show');
+}
+async function saveZoneEdit(){
+  const id=parseInt(document.getElementById('ez_id').value);
+  const name=document.getElementById('ez_name').value;
+  const lat=parseFloat(document.getElementById('ez_lat').value);
+  const lng=parseFloat(document.getElementById('ez_lng').value);
+  const radius=parseInt(document.getElementById('ez_radius').value);
+  try{
+    const res=await sbRpc('admin_update_zone',{p_id:id,p_name:name,p_lat:lat,p_lng:lng,p_radius:radius});
+    if(res && res.error)throw new Error(res.message||res.error);
+    toast('บันทึกสำเร็จ ✅','success');closeModal('editZoneModal');loadZones();
+  }catch(e){toast('ผิดพลาด: '+e.message,'error');}
+}
+async function deleteZone(id){
+  if(!confirm('ลบจุดเลือกตั้งนี้?'))return;
+  try{
+    const res=await sbRpc('admin_delete_zone',{p_id:id});
+    if(res && res.error)throw new Error(res.message||res.error);
+    toast('ลบแล้ว ✅','success');loadZones();
+  }catch(e){toast('ผิดพลาด: '+e.message,'error');}
+}
+
+// ════════════════════════════════════════════════
+//  IMPORT / EXPORT
+// ════════════════════════════════════════════════
+let importData={voters:null,candidates:null};
+function dragOver(e){e.preventDefault();e.currentTarget.classList.add('dragover');}
+function dragLeave(e){e.currentTarget.classList.remove('dragover');}
+function handleDrop(e,type){e.preventDefault();e.currentTarget.classList.remove('dragover');if(e.dataTransfer.files[0])readFile(e.dataTransfer.files[0],type);}
+function readFile(file,type){
+  const r=new FileReader();
+  r.onload=e=>{const wb=XLSX.read(e.target.result,{type:'binary'});const ws=wb.Sheets[wb.SheetNames[0]];importData[type]=XLSX.utils.sheet_to_json(ws,{defval:''});renderPreview(importData[type],type);};
+  r.readAsBinaryString(file);
+}
+function renderPreview(data,type){
+  if(!data||!data.length)return;
+  const cols=Object.keys(data[0]);
+  const esc=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  document.getElementById(type+'Preview').innerHTML=
+    `<p style="font-size:.78rem;color:var(--text3);margin:10px 0 6px">พบ <strong>${data.length.toLocaleString()}</strong> แถว — แสดง 5 แถวแรก</p>
+     <div class="preview-wrap"><table>
+     <thead><tr>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead>
+     <tbody>${data.slice(0,5).map(r=>`<tr>${cols.map(c=>`<td>${esc(r[c])}</td>`).join('')}</tr>`).join('')}</tbody>
+     </table></div>`;
+  document.getElementById('import'+(type==='voters'?'Voters':'Cand')+'Actions').style.display='flex';
+}
+function clearImport(type){importData[type]=null;document.getElementById(type+'Preview').innerHTML='';document.getElementById('import'+(type==='voters'?'Voters':'Cand')+'Actions').style.display='none';}
+async function importVoters(upsert){
+  const data=importData.voters;if(!data)return;
+  const rows=data.map(r=>({emp_id:(r.emp_id||r['รหัสพนักงาน']||'').toString().trim().toUpperCase(),first_name_th:r.first_name_th||r['ชื่อ']||'',last_name_th:r.last_name_th||r['นามสกุล']||'',department:r.department||r['แผนก']||null,has_voted:false})).filter(r=>r.emp_id&&r.first_name_th);
+  if(!rows.length)return toast('ไม่พบข้อมูลที่ถูกต้อง','error');
+  const pg=document.getElementById('importProgress'),pt=document.getElementById('importProgressText'),pb=document.getElementById('importProgressBar');
+  pg.style.display='block';let count=0;
+  // ── Parallel batches (2 concurrent) เพิ่มความเร็ว import ──
+  const BATCH_SZ=500, CONCURRENCY=2;
+  const batches=[];
+  for(let i=0;i<rows.length;i+=BATCH_SZ)batches.push(rows.slice(i,i+BATCH_SZ));
+  for(let i=0;i<batches.length;i+=CONCURRENCY){
+    const chunk=batches.slice(i,i+CONCURRENCY);
+    const results=await Promise.all(chunk.map(b=>upsert?sbUpsert('/rest/v1/voters',b):sbPost('/rest/v1/voters',b)));
+    for(const r of results){
+      if(r.ok){count+=BATCH_SZ;}
+      else{const e=await r.json().catch(()=>({}));pg.style.display='none';toast('ผิดพลาด: '+(e.message||e.details||''),'error');return;}
+    }
+    const pct=Math.min(Math.round(count/rows.length*100),100);
+    pb.style.width=pct+'%';pt.textContent=`Import ${Math.min(count,rows.length).toLocaleString()} / ${rows.length.toLocaleString()} (${pct}%)`;
+    await new Promise(res=>setTimeout(res,30));
+  }
+  pg.style.display='none';toast(`✅ Import สำเร็จ ${rows.length.toLocaleString()} รายการ`,'success');clearImport('voters');switchTab('voters','list');loadVoters();
+}
+async function importCandidates(){
+  const data=importData.candidates;if(!data)return;
+  const rows=data.map(r=>({number_order:parseInt(r.number_order||r['เบอร์']||0),first_name_th:r.first_name_th||r['ชื่อ']||'',last_name_th:r.last_name_th||r['นามสกุล']||'',department:r.department||r['แผนก']||null,photo_url:r.photo_url||'',photo:r.photo_url||''})).filter(r=>r.number_order&&r.first_name_th);
+  if(!rows.length)return toast('ไม่พบข้อมูลที่ถูกต้อง','error');
+  const r=await sbPost('/rest/v1/candidates',rows);
+  if(r.ok){toast(`Import ผู้สมัคร ${rows.length} คนสำเร็จ`,'success');clearImport('candidates');switchTab('candidates','list');loadCandidates();}
+  else{const e=await r.json();toast('ผิดพลาด: '+(e.message||''),'error');}
+}
+function dlXlsx(sheets,name){
+  const wb=XLSX.utils.book_new();
+  sheets.forEach(s=>{const ws=XLSX.utils.json_to_sheet(s.data);if(s.data.length)ws['!cols']=Object.keys(s.data[0]).map(k=>({wch:Math.max(k.length+2,...s.data.slice(0,50).map(r=>(r[k]||'').toString().length+2))}));XLSX.utils.book_append_sheet(wb,ws,s.name);});
+  XLSX.writeFile(wb,name);
+}
+async function exportVoters(){toast('กำลัง Export...','info');const d=await sbGetAll('/rest/v1/voters?select=*&order=emp_id.asc');dlXlsx([{name:'พนักงาน',data:d.map(v=>({'รหัสพนักงาน':v.emp_id,'ชื่อ':v.first_name_th,'นามสกุล':v.last_name_th,'แผนก':v.department||'','ใช้สิทธิ์':v.has_voted?'Yes':'No','เวลาลงคะแนน':v.voted_at?fmtFullTH(v.voted_at):''}))}],'voters.xlsx');toast(`Export voters.xlsx (${d.length.toLocaleString()} คน) ✅`,'success');}
+async function exportCandidates(){const d=await sbGet('/rest/v1/candidates?select=*&order=number_order.asc');dlXlsx([{name:'ผู้สมัคร',data:(d||[]).map(c=>({'เบอร์':c.number_order,'ชื่อ':c.first_name_th,'นามสกุล':c.last_name_th,'แผนก':c.department||''}))}],'candidates.xlsx');toast('Export candidates.xlsx ✅','success');}
+async function exportResults(){const d=await sbRpc('get_dashboard_data');if(!d?.success)return;const tv=d.voted;dlXlsx([{name:'ผลคะแนน',data:(d.candidates||[]).map((c,i)=>({'อันดับ':i+1,'เบอร์':c.number,'ชื่อ-นามสกุล':c.name,'แผนก':c.dept,'คะแนน':c.votes,'%':tv?Math.round(c.votes/tv*100)+'%':'0%'}))}],'results.xlsx');toast('Export results.xlsx ✅','success');}
+async function exportAll(){toast('กำลัง Export ทั้งหมด...','info');const[voters,cands,d]=await Promise.all([sbGetAll('/rest/v1/voters?select=*&order=emp_id.asc'),sbGet('/rest/v1/candidates?select=*&order=number_order.asc'),sbRpc('get_dashboard_data')]);const tv=d?.voted||0;dlXlsx([{name:'พนักงาน',data:voters.map(v=>({'รหัสพนักงาน':v.emp_id,'ชื่อ':v.first_name_th,'นามสกุล':v.last_name_th,'แผนก':v.department||'','ใช้สิทธิ์':v.has_voted?'Yes':'No'}))},{name:'ผู้สมัคร',data:(cands||[]).map(c=>({'เบอร์':c.number_order,'ชื่อ':c.first_name_th,'นามสกุล':c.last_name_th,'แผนก':c.department||''}))},{name:'ผลคะแนน',data:(d?.candidates||[]).map((c,i)=>({'อันดับ':i+1,'เบอร์':c.number,'ชื่อ-นามสกุล':c.name,'แผนก':c.dept,'คะแนน':c.votes,'%':tv?Math.round(c.votes/tv*100)+'%':'0%'}))}],'election-all.xlsx');toast(`Export all-in-one.xlsx (${voters.length.toLocaleString()} คน) ✅`,'success');}
+function downloadVoterTemplate(){dlXlsx([{name:'voters',data:[{emp_id:'EMP0001',first_name_th:'สมชาย',last_name_th:'ใจดี',department:'IT'},{emp_id:'EMP0002',first_name_th:'สมหญิง',last_name_th:'รักไทย',department:'HR'}]}],'voters_template.xlsx');}
+function downloadCandTemplate(){dlXlsx([{name:'candidates',data:[{number_order:1,first_name_th:'สมชาย',last_name_th:'ใจดี',department:'IT',photo_url:''},{number_order:2,first_name_th:'สมหญิง',last_name_th:'รักไทย',department:'HR',photo_url:''}]}],'candidates_template.xlsx');}
+
+// ════════════════════════════════════════════════
+//  SUPABASE STORAGE — อัปโหลดรูปผู้สมัคร
+//  Bucket: candidate-photos (public)
+// ════════════════════════════════════════════════
+const STORAGE_BUCKET = 'candidate-photos';
+
+async function handleCandPhotoUpload(input, inputId, previewId){
+  const file = input.files[0];
+  if(!file) return;
+
+  // ── ตรวจประเภทไฟล์ (ไม่จำกัดขนาด) ──
+  const allowedTypes = ['image/jpeg','image/jpg','image/png','image/webp','image/gif'];
+  if(!allowedTypes.includes(file.type)){
+    toast('รองรับเฉพาะ JPG, PNG, WEBP, GIF', 'error'); input.value=''; return;
+  }
+
+  // ── สร้างชื่อไฟล์ unique ──
+  const ext  = file.name.split('.').pop().toLowerCase().replace('jpeg','jpg');
+  const fname= `cand_${Date.now()}_${Math.random().toString(36).slice(2,8)}.${ext}`;
+  const path = `photos/${fname}`;
+
+  toast('⏳ กำลังอัปโหลดรูป...', 'info');
+
+  try {
+    // ── อัปโหลดไปยัง Supabase Storage ──
+    const uploadRes = await fetch(
+      `${SB}/storage/v1/object/${STORAGE_BUCKET}/${path}`,
+      {
+        method : 'POST',
+        headers: {
+          'apikey'       : KEY,
+          'Authorization': 'Bearer ' + KEY,
+          'Content-Type' : file.type,
+          'x-upsert'     : 'true'
+        },
+        body: file
+      }
+    );
+
+    if(!uploadRes.ok){
+      const err = await uploadRes.json().catch(()=>({}));
+      throw new Error(err.message || `HTTP ${uploadRes.status}`);
+    }
+
+    // ── สร้าง public URL ──
+    const publicUrl = `${SB}/storage/v1/object/public/${STORAGE_BUCKET}/${path}`;
+
+    // ── เก็บ URL และ path ลงใน input ──
+    document.getElementById(inputId).value = publicUrl;
+    // เก็บ storage_path ไว้สำหรับลบทีหลัง (ถ้ามี hidden input)
+    const pathInput = document.getElementById(inputId + '_storage_path');
+    if(pathInput) pathInput.value = path;
+
+    updateCandPreview(inputId, previewId);
+    toast('✅ อัปโหลดรูปสำเร็จ!', 'success');
+  } catch(e) {
+    toast('อัปโหลดไม่สำเร็จ: ' + e.message, 'error');
+    input.value = '';
+  }
+}
+
+/** ลบรูปเก่าออกจาก Storage (ถ้ามี path) */
+async function deleteStoragePhoto(storagePath){
+  if(!storagePath) return;
+  try{
+    await fetch(`${SB}/storage/v1/object/${STORAGE_BUCKET}/${storagePath}`,{
+      method:'DELETE',
+      headers:{'apikey':KEY,'Authorization':'Bearer '+KEY}
+    });
+  }catch(_){}
+}
+
+function updateCandPreview(inputId, previewId){
+  const val = document.getElementById(inputId).value.trim();
+  const prev = document.getElementById(previewId);
+  if(!prev) return;
+  // หา <img> ใน previewDiv
+  const img = prev.querySelector('img');
+  if(val && img){
+    img.src = val;
+    img.onerror = () => { prev.style.display='none'; };
+    img.onload  = () => { prev.style.display='block'; };
+    prev.style.display = 'block';
+  } else {
+    prev.style.display = 'none';
+  }
+}
+
+
+//  สร้าง QR Code สำหรับ Geofencing Check-in
+//  เมื่อสแกน → เปิด lobby.html ซึ่งจะตรวจ GPS อัตโนมัติ
+// ════════════════════════════════════════════════
+let _qrObj = null;
+
+/** อัปเดต dropdown ของ QR zone selector */
+function updateQRZoneDropdown(zones) {
+  const sel = document.getElementById('qr_zone_select');
+  if (!sel) return;
+  // เก็บ option แรก (ทุกจุด)
+  sel.innerHTML = '<option value="">— ทุกจุดเลือกตั้ง (ตรวจสอบทุก Zone) —</option>';
+  (zones || []).forEach(z => {
+    const opt = document.createElement('option');
+    opt.value = z.id;
+    opt.textContent = `📍 ${z.name} (รัศมี ${z.radius_m}ม.)`;
+    sel.appendChild(opt);
+  });
+}
+
+function generateQRCode() {
+  // สร้าง URL ที่จะฝังใน QR
+  // → lobby.html จะทำ Geofencing ตรวจสอบพิกัดอัตโนมัติ
+  const baseUrl = window.location.href.replace(/admin\.html.*$/, 'lobby.html');
+  const label   = (document.getElementById('qr_label').value || 'Check-in เลือกตั้ง').trim();
+  const zoneId  = document.getElementById('qr_zone_select').value;
+
+  // ฝัง zone id เป็น query param ถ้าเลือกเฉพาะจุด
+  const url = zoneId ? `${baseUrl}?zone=${zoneId}` : baseUrl;
+
+  // แสดง preview box
+  document.getElementById('qrPreviewBox').style.display = 'block';
+  document.getElementById('qrLabelDisplay').textContent = label;
+
+  const canvas = document.getElementById('qrCanvas');
+  const size = Math.min(window.innerWidth - 120, 240);
+  canvas.width  = size;
+  canvas.height = size;
+
+  // ล้างภาพเก่า
+  canvas.getContext('2d').clearRect(0, 0, size, size);
+
+  // สร้าง QR ด้วย QRious library (วาดลง canvas โดยตรง)
+  _qrObj = new QRious({
+    element: canvas,
+    value: url,
+    size: size,
+    foreground: '#0f172a',
+    background: '#ffffff',
+    level: 'H',      // High error correction สำหรับ logo overlay
+    padding: 8,
+  });
+
+  toast('✅ QR Code พร้อมดาวน์โหลด', 'success');
+
+  // scroll ไปที่ preview
+  setTimeout(() => {
+    document.getElementById('qrPreviewBox').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, 200);
+}
+
+/** ดาวน์โหลด QR Code เป็น JPEG — clean white card design */
+async function downloadQRJpeg() {
+  const qrCanvas = document.getElementById('qrCanvas');
+  if (!qrCanvas || qrCanvas.width === 0) {
+    toast('กรุณาสร้าง QR Code ก่อน', 'error'); return;
+  }
+
+  const label   = document.getElementById('qrLabelDisplay').textContent || '';
+  const S       = 3;                   // scale factor — HiDPI crisp
+  const qrSz    = qrCanvas.width;
+  const qrSzS   = qrSz * S;           // QR size scaled
+  const hdrH    = 90  * S;            // blue header height
+  const qrPad   = 20  * S;            // padding around QR white box
+  const qrBord  = 3   * S;            // border around QR
+  const ftrH    = 38  * S;            // footer strip height
+  const sidePad = 36  * S;            // card side padding
+  const W       = qrSzS + sidePad * 2 + qrBord * 2;
+  const H       = hdrH + qrPad * 2 + qrSzS + qrBord * 2 + ftrH;
+  const R       = 22  * S;            // card corner radius
+
+  const out = document.createElement('canvas');
+  out.width  = W; out.height = H;
+  const ctx  = out.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+
+  // ── Card background white ──
+  ctx.fillStyle = '#ffffff';
+  _rrFill(ctx, 0, 0, W, H, R);
+
+  // ── Blue header ──
+  const hdrGrad = ctx.createLinearGradient(0,0,W,hdrH);
+  hdrGrad.addColorStop(0,'#1d4ed8');
+  hdrGrad.addColorStop(.55,'#2563eb');
+  hdrGrad.addColorStop(1,'#0284c7');
+  ctx.fillStyle = hdrGrad;
+  _rrFill(ctx, 0, 0, W, hdrH + R, R); // overhang bottom so no gap
+  ctx.fillRect(0, hdrH - R, W, R);    // fill the overhang square
+
+  // Dot pattern on header
+  ctx.save();
+  ctx.globalAlpha = 0.06;
+  const dotSpacing = 12 * S;
+  ctx.fillStyle = '#ffffff';
+  for(let dx=0;dx<W;dx+=dotSpacing) for(let dy=0;dy<hdrH;dy+=dotSpacing) {
+    ctx.beginPath();ctx.arc(dx,dy,S*.9,0,Math.PI*2);ctx.fill();
+  }
+  ctx.restore();
+
+  // Header label text (large + bold)
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffffff';
+  const fs1 = label.length > 28 ? 13*S : 15*S;
+  ctx.font = `800 ${fs1}px "Noto Sans Thai","Sarabun",sans-serif`;
+  ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = 4*S;
+  // word wrap if needed
+  const maxW = W - 20*S;
+  let lines = [];
+  if(ctx.measureText(label).width <= maxW) {
+    lines = [label];
+  } else {
+    // split by space
+    const words = label.split(' ');
+    let line = '';
+    words.forEach(w=>{
+      const test = line ? line+' '+w : w;
+      if(ctx.measureText(test).width > maxW && line){lines.push(line);line=w;}
+      else line=test;
+    });
+    if(line)lines.push(line);
+  }
+  const lineH = fs1 * 1.35;
+  const textBlockH = lines.length * lineH;
+  const textStartY = (hdrH - textBlockH) / 2 + fs1 * .72;
+  lines.forEach((ln,i) => ctx.fillText(ln, W/2, textStartY + i*lineH));
+  ctx.shadowBlur = 0;
+
+  // Sub text in header
+  ctx.fillStyle = 'rgba(255,255,255,.65)';
+  ctx.font = `500 ${9*S}px "Noto Sans Thai","Sarabun",sans-serif`;
+  ctx.fillText('ระบบลงคะแนนเสียงอิเล็กทรอนิกส์', W/2, hdrH - 10*S);
+
+  // ── White QR box ──
+  const boxX = sidePad;
+  const boxY = hdrH + qrPad;
+  const boxW = W - sidePad*2;
+  const boxH = qrSzS + qrBord*2 + 12*S;
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = '#e2e8f0';
+  ctx.lineWidth = 2*S;
+  _rrStroke(ctx, boxX, boxY, boxW, boxH, 14*S);
+  _rrFill(ctx,   boxX, boxY, boxW, boxH, 14*S);
+
+  // ── QR image (crisp, pixel-perfect) ──
+  ctx.imageSmoothingEnabled = false;
+  const qrX = sidePad + qrBord + (boxW - qrSzS - qrBord*2)/2;
+  const qrY = boxY + qrBord;
+  ctx.drawImage(qrCanvas, qrX, qrY, qrSzS, qrSzS);
+  ctx.imageSmoothingEnabled = true;
+
+  // Divider line below QR
+  const divY = qrY + qrSzS + 8*S;
+  ctx.strokeStyle = '#e2e8f0';
+  ctx.lineWidth = S;
+  ctx.beginPath();
+  ctx.moveTo(boxX + 20*S, divY);
+  ctx.lineTo(boxX + boxW - 20*S, divY);
+  ctx.stroke();
+
+  // "สแกนเพื่อเข้าสู่การลงคะแนน" text
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = `600 ${8*S}px "Noto Sans Thai","Sarabun",sans-serif`;
+  ctx.letterSpacing = '1px';
+  ctx.fillText('สแกนเพื่อเข้าสู่การลงคะแนน', W/2, divY + 12*S);
+
+  // ── Footer strip ──
+  const ftrY = H - ftrH;
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(0, ftrY, W, ftrH);
+  // top border
+  ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = S;
+  ctx.beginPath(); ctx.moveTo(0,ftrY); ctx.lineTo(W,ftrY); ctx.stroke();
+  // footer texts
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = `600 ${7.5*S}px "Noto Sans Thai","Sarabun",sans-serif`;
+  ctx.fillText('ELECTION 2569', 18*S, ftrY + ftrH/2 + 4*S);
+  ctx.textAlign = 'right';
+  ctx.fillText('🗳️ คณะกรรมการสวัสดิการ', W - 18*S, ftrY + ftrH/2 + 4*S);
+
+  // Card border
+  ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = S;
+  _rrStroke(ctx, 0, 0, W, H, R);
+
+  // Download
+  const link = document.createElement('a');
+  link.download = `qr-election-${Date.now()}.jpg`;
+  link.href = out.toDataURL('image/jpeg', 0.97);
+  link.click();
+  toast('⬇️ ดาวน์โหลด QR Code (JPEG) สำเร็จ', 'success');
+}
+
+function _rrFill(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.lineTo(x+w-r,y);ctx.quadraticCurveTo(x+w,y,x+w,y+r);ctx.lineTo(x+w,y+h-r);ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);ctx.lineTo(x+r,y+h);ctx.quadraticCurveTo(x,y+h,x,y+h-r);ctx.lineTo(x,y+r);ctx.quadraticCurveTo(x,y,x+r,y);ctx.closePath();ctx.fill();}
+function _rrStroke(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.lineTo(x+w-r,y);ctx.quadraticCurveTo(x+w,y,x+w,y+r);ctx.lineTo(x+w,y+h-r);ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);ctx.lineTo(x+r,y+h);ctx.quadraticCurveTo(x,y+h,x,y+h-r);ctx.lineTo(x,y+r);ctx.quadraticCurveTo(x,y,x+r,y);ctx.closePath();ctx.stroke();}
+
+
+
+function printQR() {
+  const qrCanvas = document.getElementById('qrCanvas');
+  if (!qrCanvas || qrCanvas.width === 0) { toast('กรุณาสร้าง QR Code ก่อน', 'error'); return; }
+  const label   = document.getElementById('qrLabelDisplay').textContent || '';
+  const dataUrl = qrCanvas.toDataURL('image/png');
+  const win = window.open('', '_blank');
+  if(!win || win.closed || typeof win.document === 'undefined'){
+    toast('Popup ถูกบล็อก กรุณาอนุญาต popup แล้วลองใหม่', 'error'); return;
+  }
+  win.document.write(`<!DOCTYPE html><html lang="th"><head>
+<meta charset="UTF-8">
+<title>QR Code เลือกตั้ง 2569</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:#f0f4ff;
+    font-family:'Sarabun',sans-serif;
+    display:flex;align-items:center;justify-content:center;
+    min-height:100vh;padding:24px;
+  }
+  .card{
+    background:#fff;border-radius:20px;
+    box-shadow:0 8px 32px rgba(37,99,235,.15);
+    overflow:hidden;width:340px;
+    border:1.5px solid #dde4f5;
+  }
+  .hdr{
+    background:linear-gradient(135deg,#1d4ed8,#2563eb,#0284c7);
+    padding:22px 24px 16px;text-align:center;position:relative;overflow:hidden;
+  }
+  .hdr::before{
+    content:'';position:absolute;inset:0;
+    background-image:radial-gradient(rgba(255,255,255,.1) 1px,transparent 1px);
+    background-size:14px 14px;
+  }
+  .hdr-title{font-size:1.15rem;font-weight:800;color:#fff;line-height:1.35;position:relative;text-shadow:0 2px 8px rgba(0,0,0,.2)}
+  .hdr-sub{font-size:.72rem;color:rgba(255,255,255,.65);margin-top:4px;position:relative}
+  .body{padding:24px;text-align:center;background:#fff}
+  .qr-box{
+    display:inline-flex;padding:14px;background:#fff;
+    border:2.5px solid #dde4f5;border-radius:14px;
+    box-shadow:0 2px 12px rgba(0,0,0,.06);
+  }
+  .qr-box img{width:220px;height:220px;display:block;image-rendering:pixelated}
+  .divider{
+    display:flex;align-items:center;gap:10px;
+    margin:14px 0;color:#94a3b8;font-size:.7rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+  }
+  .divider::before,.divider::after{content:'';flex:1;height:1px;background:#e2e8f0}
+  .ftr{
+    background:#f8fafc;border-top:1px solid #e2e8f0;
+    padding:10px 20px;display:flex;align-items:center;justify-content:space-between;
+  }
+  .ftr span{font-size:.65rem;color:#94a3b8;font-weight:600}
+  @media print{body{background:#fff}@page{margin:0}}
+</style></head>
+<body>
+  <div class="card">
+    <div class="hdr">
+      <div class="hdr-title">${label||'เขตเลือกตั้งคณะกรรมการสวัสดิการ'}</div>
+      <div class="hdr-sub">ระบบลงคะแนนเสียงอิเล็กทรอนิกส์</div>
+    </div>
+    <div class="body">
+      <div class="qr-box"><img src="${dataUrl}" alt="QR Code"></div>
+      <div class="divider">สแกนเพื่อเข้าสู่การลงคะแนน</div>
+    </div>
+    <div class="ftr">
+      <span>ELECTION 2569</span>
+      <span>🗳️ คณะกรรมการสวัสดิการ</span>
+    </div>
+  </div>
+<script>window.onload=()=>window.print()<\/script>
+</body></html>`);
+  win.document.close();
+}
+
+
+function closeModal(id){document.getElementById(id).classList.remove('show');}
+document.querySelectorAll('.overlay').forEach(el=>el.addEventListener('click',e=>{if(e.target===el)el.classList.remove('show');}));
+
+// BUG-1+8 FIX: ไม่เรียก loadDashboard() ตอนโหลดหน้า — รอให้ login สำเร็จก่อน (เรียกใน doLogin แล้ว)
+
+// ── Supabase Realtime — auto-refresh dashboard เมื่อมีการโหวต ────────
+// ใช้ Supabase Realtime JS client (CDN) subscribe ตาราง voters
+// เมื่อ has_voted เปลี่ยน → โหลด dashboard อัตโนมัติ
+let _realtimeChannel=null;
+function initRealtime(){
+  if(_realtimeChannel)return;
+  try{
+    const {createClient}=window.supabase||{};
+    if(!createClient)return; // SDK ไม่โหลด
+    const client=createClient(SB,KEY,{realtime:{params:{eventsPerSecond:5}}});
+    _realtimeChannel=client.channel('admin-dashboard')
+      .on('postgres_changes',{event:'UPDATE',schema:'public',table:'voters',filter:'has_voted=eq.true'},()=>{
+        if(document.getElementById('page-dashboard').classList.contains('active'))loadDashboard();
+      })
+      .on('postgres_changes',{event:'INSERT',schema:'public',table:'votes'},()=>{
+        if(document.getElementById('page-dashboard').classList.contains('active'))loadDashboard();
+      })
+      .subscribe((status)=>{
+        if(status==='SUBSCRIBED') console.log('Realtime connected');
+      });
+  }catch(e){
+    console.warn('Realtime init failed (non-critical):',e.message);
+  }
+}
+
+// ── PWA: Service Worker ──────────────────────────────
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>{
+    navigator.serviceWorker.register('sw.js').catch(()=>{});
+  });
+}
+
+// ── PWA: Install prompt ──────────────────────────────
+let _deferredPrompt=null;
+window.addEventListener('beforeinstallprompt',e=>{
+  e.preventDefault();_deferredPrompt=e;
+  document.getElementById('installBanner').style.display='flex';
+});
+function installApp(){
+  if(!_deferredPrompt)return;
+  _deferredPrompt.prompt();
+  _deferredPrompt.userChoice.then(()=>{
+    _deferredPrompt=null;
+    document.getElementById('installBanner').style.display='none';
+  });
+}
+window.addEventListener('appinstalled',()=>{
+  document.getElementById('installBanner').style.display='none';
+});
+</script>
+
+<!-- PWA Install Banner -->
+<div id="installBanner" style="display:none;position:fixed;top:0;left:0;right:0;z-index:999;background:linear-gradient(135deg,#4f46e5,#6d28d9);color:#fff;padding:12px 16px;align-items:center;gap:12px;box-shadow:0 2px 12px rgba(0,0,0,.2)">
+  <span style="font-size:1.3rem">📲</span>
+  <div style="flex:1;font-size:.82rem;font-weight:600">ติดตั้งแอปบนหน้าจอหลักเพื่อใช้งานแบบออฟไลน์</div>
+  <button onclick="installApp()" style="background:#fff;color:#4f46e5;border:none;border-radius:8px;padding:7px 14px;font-weight:700;font-size:.8rem;cursor:pointer">ติดตั้ง</button>
+  <button onclick="document.getElementById('installBanner').style.display='none'" style="background:rgba(255,255,255,.2);border:none;border-radius:50%;width:28px;height:28px;color:#fff;font-size:1rem;cursor:pointer;display:flex;align-items:center;justify-content:center">✕</button>
+</div>
+
+</body>
+</html>

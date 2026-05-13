@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<!-- ✅ SECURITY HEADERS: ป้องกัน Clickjacking และ XSS -->
+<meta http-equiv="X-Frame-Options" content="DENY">
+<meta http-equiv="X-Content-Type-Options" content="nosniff">
+<meta http-equiv="Referrer-Policy" content="strict-origin-when-cross-origin">
+<!--
+  ⚠️ SUPABASE RLS CHECKLIST — ต้องทำก่อน Deploy จริง:
+  1. เปิด RLS บนตาราง: voters, candidates, election_settings, election_zones, votes, vote_items
+  2. ตาราง voters:
+     - SELECT: อนุญาต anon (เพื่อให้ตรวจสอบ emp_id ได้) แต่จำกัด columns (ไม่ให้ SELECT ทั้งตาราง)
+     - INSERT/UPDATE/DELETE: ห้าม anon — ต้องผ่าน RPC หรือ service_role เท่านั้น
+  3. ตาราง votes/vote_items:
+     - SELECT: ห้าม anon ทั้งหมด — อ่านผ่าน RPC get_dashboard_data() เท่านั้น
+     - INSERT: ผ่าน submit_vote() RPC เท่านั้น (SECURITY DEFINER)
+  4. ตาราง election_settings:
+     - SELECT: อนุญาต anon เฉพาะ columns ที่จำเป็น (is_open, election_start, election_end ฯลฯ)
+     - UPDATE: ต้องเป็น authenticated role (Admin) เท่านั้น
+  5. Admin UI: สร้าง user ใน Supabase Dashboard → Authentication → Add User
+     แล้วตั้ง app_metadata: { "role": "admin" }
+-->
+<title>ระบบเลือกตั้งคณะกรรมการสวัสดิการ 2569</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  font-family:'IBM Plex Sans Thai',sans-serif;
+  background:linear-gradient(135deg,#e8f4fd 0%,#f0e8ff 50%,#ffeef8 100%);
+  min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;
+}
+.wrap{text-align:center;max-width:680px;width:100%}
+
+/* Header */
+.year-badge{
+  display:inline-block;background:linear-gradient(135deg,#667eea,#764ba2);
+  color:#fff;font-size:.72rem;font-weight:700;letter-spacing:.14em;
+  padding:5px 16px;border-radius:99px;margin-bottom:24px;text-transform:uppercase;
+  box-shadow:0 4px 12px rgba(102,126,234,.35);
+}
+h1{font-size:clamp(1.5rem,4vw,2.3rem);font-weight:700;line-height:1.3;margin-bottom:8px;
+  background:linear-gradient(135deg,#4a5568,#2d3748);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.subtitle{color:#718096;font-size:.92rem;margin-bottom:48px}
+.status-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#48bb78;margin-right:6px;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.6;transform:scale(.85)}}
+
+/* Cards */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:20px}
+.card{
+  background:white;border-radius:20px;padding:36px 22px 28px;
+  text-decoration:none;color:#2d3748;
+  transition:transform .2s,box-shadow .2s;
+  box-shadow:0 4px 20px rgba(0,0,0,.08);
+  border:1px solid rgba(255,255,255,.8);
+  position:relative;overflow:hidden;
+}
+.card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:4px;
+  border-radius:20px 20px 0 0;
+}
+.card.vote::before{background:linear-gradient(90deg,#667eea,#764ba2)}
+.card.dash::before{background:linear-gradient(90deg,#f6ad55,#ed8936)}
+.card.admin::before{background:linear-gradient(90deg,#68d391,#48bb78)}
+.card:hover{transform:translateY(-6px);box-shadow:0 12px 40px rgba(0,0,0,.15)}
+.card .icon{font-size:2.6rem;margin-bottom:14px;display:block}
+.card h2{font-size:1.05rem;font-weight:700;margin-bottom:6px;color:#2d3748}
+.card p{font-size:.78rem;color:#a0aec0;line-height:1.5}
+.card .tag{
+  display:inline-block;font-size:.65rem;font-weight:600;
+  padding:3px 10px;border-radius:99px;margin-top:12px;
+}
+.vote .tag{background:#ebf4ff;color:#4299e1}
+.dash .tag{background:#fffaf0;color:#ed8936}
+.admin .tag{background:#f0fff4;color:#48bb78}
+
+footer{margin-top:44px;font-size:.75rem;color:#a0aec0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="year-badge">🗳️ สวัสดิการ · 2569</div>
+  <h1>ระบบเลือกตั้ง<br>คณะกรรมการสวัสดิการ</h1>
+  <p class="subtitle"><span class="status-dot"></span>ระบบพร้อมใช้งาน — เลือกหน้าที่ต้องการ</p>
+  <div class="cards">
+    <a href="lobby.html?v=2" class="card vote">
+      <span class="icon">🗳️</span>
+      <h2>ลงคะแนนเสียง</h2>
+      <p>สำหรับพนักงานที่มีสิทธิ์เลือกตั้ง</p>
+      <span class="tag">เข้าสู่คูหา</span>
+    </a>
+    <a href="dashboard.html?v=2" class="card dash">
+      <span class="icon">📊</span>
+      <h2>Live Dashboard</h2>
+      <p>ติดตามผลคะแนน Real-time</p>
+      <span class="tag">ผลคะแนน</span>
+    </a>
+    <a href="admin.html?v=2" class="card admin">
+      <span class="icon">⚙️</span>
+      <h2>Admin Panel</h2>
+      <p>จัดการข้อมูล Import / Export</p>
+      <span class="tag">สำหรับผู้ดูแล</span>
+    </a>
+  </div>
+  <footer>Powered by Supabase · GitHub Pages</footer>
+</div>
+</body>
+</html>
